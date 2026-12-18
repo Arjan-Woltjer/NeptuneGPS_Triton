@@ -33,7 +33,7 @@
 #endif
 //#define TEENSY40    // Teensy 4.0 board: CAN on FLEXCAN1 (22/23), see ConfigImplementPlough.hpp
 //#define TEENSY32    // Teensy 3.2 board: CAN on CAN0 (3/4) through ACAN, see ConfigImplementPlough.hpp
-//#define ESP32S3     // Triton01: ESP32-S3-WROOM-2, DRV8701 bridges, MCP23008 inputs (esp32s3_serial env)
+//#define ESP32S3     // Triton01: ESP32-S3-WROOM-1, DRV8701 bridges, MCP23008 inputs (esp32s3_serial env)
 //#define TEENSYPROTO // Teensy 3.5 or 3.6 on protoboard
 //#define MICRO       // Arduino Micro: serial guidance only, no CAN controller
 //#define VOORSERIE   // Arduino Uno pre-series board

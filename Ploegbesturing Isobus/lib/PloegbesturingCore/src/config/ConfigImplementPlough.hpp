@@ -88,7 +88,7 @@ _7 are defines for sower
 #else
 
 #ifdef ESP32S3
-// Triton01 (ESP32-S3-WROOM-2). Numbers are ESP32 GPIO numbers; inputs behind
+// Triton01 (ESP32-S3-WROOM-1). Numbers are ESP32 GPIO numbers; inputs behind
 // the MCP23008 I2C expander use EXPANDER_PIN(gp) from TritonIo.hpp and are
 // read through triton::ReadDigital(). Every digital input on this board is an
 // opto-coupler output with a pull-up (LOW when energised); TritonIo inverts
