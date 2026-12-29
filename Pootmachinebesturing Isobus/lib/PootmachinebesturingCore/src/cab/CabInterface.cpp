@@ -28,8 +28,7 @@ namespace triton
 
 CabInterface::CabInterface(InterfaceI2CLCD* lcd, ImplementPlanter* implement, GuidanceSource* guidance,
                            PlanterSettings* settings)
-    : lcd(lcd), implement(implement), guidance(guidance), settings(settings), lastOffset(settings->offsetCm),
-      savedOffset(settings->offsetCm) {
+    : lcd(lcd), implement(implement), guidance(guidance), settings(settings), lastOffset(settings->offsetCm) {
     pinMode(LEFT_BUTTON_3, INPUT);
     pinMode(RIGHT_BUTTON_3, INPUT);
     pinMode(MODE_PIN_3, INPUT);
@@ -106,6 +105,11 @@ void CabInterface::readButtons() {
     const bool minus = digitalRead(LEFT_BUTTON_3) != 0;
     const bool plus = digitalRead(RIGHT_BUTTON_3) != 0;
     anyPressed = minus || plus;
+    if (!(minus && plus)) {
+        // Check() lets the time for both keys run on under one held key; the
+        // calibration would open as soon as the other one is touched.
+        buttonPair.Begin(millis());
+    }
     buttons = buttonPair.Check(minus, plus, 255, 0, millis());
 }
 
@@ -133,10 +137,11 @@ void CabInterface::saveOffset() {
     if (settings->offsetCm != lastOffset) {
         lastOffset = settings->offsetCm;
         lastOffsetMs = millis();
+        offsetPending = true;
     }
-    if (lastOffset != savedOffset && millis() - lastOffsetMs >= kOffsetSaveMs) {
-        savedOffset = lastOffset;
-        PlanterStorage::SaveOffset(savedOffset);
+    if (offsetPending && millis() - lastOffsetMs >= kOffsetSaveMs) {
+        offsetPending = false;
+        PlanterStorage::SaveOffset(lastOffset);
     }
 }
 

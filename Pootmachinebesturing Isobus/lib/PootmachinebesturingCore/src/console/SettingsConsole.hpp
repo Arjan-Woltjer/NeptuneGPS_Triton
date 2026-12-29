@@ -38,7 +38,7 @@ namespace triton
 //
 // Every command is answered with OK, BUSY or ERR:<reason>. It never moves the
 // valves (owner's rule); while its draft is open the control does not steer,
-// and it cannot open one in Auto. A draft without a command for
+// and it cannot open one in Auto or while a key moves the drawbar. A draft without a command for
 // kIdleTimeoutMs is dropped.
 class SettingsConsole {
 public:
@@ -48,7 +48,8 @@ public:
     SettingsConsole(Stream* out, SettingsSession* session, const CabInterface* cab)
         : out(out), session(session), cab(cab) {}
 
-    // One byte from the port. False when it is not the console's.
+    // One byte from the port. False when it is not the console's: outside a
+    // ':' line, unless its draft is open.
     bool Feed(char c, unsigned long nowMs);
 
     // Every loop pass: drops a forgotten draft.

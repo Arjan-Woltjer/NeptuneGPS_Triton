@@ -101,6 +101,70 @@ test(CalibrationPlanter, bothKeysAreNoChoice) {
     assertTrue(f.Shows(1, L_CAL_ADJUST));
 }
 
+test(CalibrationPlanter, aLongPressAndAShortTouchOfTheOtherKeyDoNotOpenIt) {
+    WizardFixture f;
+    f.Plus(true);
+    f.Run(5000);
+    f.Minus(true);
+    f.Run(900);
+    assertFalse(f.calibration->IsOpen());
+    f.Plus(false);
+    f.Run(5000);
+    f.Plus(true);
+    f.Run(10);
+    f.Minus(false);
+    f.Run(1000);
+    assertFalse(f.calibration->IsOpen());
+    f.Minus(true);
+    f.Run(1100);
+    assertTrue(f.calibration->IsOpen());
+}
+
+test(CalibrationPlanter, theKeyThatComesUpLastDoesNothing) {
+    WizardFixture f;
+    f.Open();
+    f.GoTo(L_CAL_SWAP);
+    f.TapPlus();
+    f.Both(true);
+    f.Run(80);
+    f.Minus(false);
+    f.Run(400);
+    assertEqual(f.lcd.Row(3), "                 uit");
+    f.Plus(false);
+    f.Run(100);
+
+    WizardFixture point;
+    point.Open();
+    point.TapPlus();
+    point.Both(true);
+    point.Run(400);
+    point.Minus(false);
+    point.Run(400);
+    assertTrue(point.Closed());
+}
+
+test(CalibrationPlanter, swappingTheValvesFreesTheEndStop) {
+    WizardFixture f;
+    f.DrawbarAt(-6);
+    f.Plus(true);
+    f.Run(21000);
+    f.Plus(false);
+    assertTrue(f.implement->AtEndStop());
+    f.Run(100);
+    f.Open();
+    f.GoTo(L_CAL_SWAP);
+    f.TapPlus();
+    f.TapPlus();
+    f.TapBoth(200);
+    f.Run(1000);
+    f.Finish();
+    assertTrue(f.settings.invertHydraulics);
+    f.Switch(true);
+    f.RunWithGps(300, 5);
+    assertTrue(f.ModeIs(ControlMode::Auto));
+    assertFalse(f.Closed());
+}
+
 test(CalibrationPlanter, opensInHoldButNotInAutoOrStop) {
     WizardFixture f;
     f.Switch(true);
@@ -150,7 +214,7 @@ test(CalibrationPlanter, theDrawbarCalibration) {
     f.settings.positionCalibrated = false;
     f.Open();
     f.TapPlus();
-    assertTrue(f.Shows(3, "Dissel naar  -6 cm  "));
+    assertTrue(f.Shows(3, "Dissel rechts 6 cm  "));
 
     // The keys move the drawbar, at the manual speed.
     f.Minus(true);
@@ -169,9 +233,9 @@ test(CalibrationPlanter, theDrawbarCalibration) {
     f.Run(100);
 
     f.StoreAt(820);
-    assertTrue(f.Shows(3, "Dissel naar   0 cm  "));
+    assertTrue(f.Shows(3, "Dissel midden 0 cm  "));
     f.StoreAt(510);
-    assertTrue(f.Shows(3, "Dissel naar   6 cm  "));
+    assertTrue(f.Shows(3, "Dissel links  6 cm  "));
     f.StoreAt(190);
     assertTrue(f.Shows(1, L_CAL_DONE));
     assertFalse(f.settings.positionCalibrated);
@@ -220,9 +284,9 @@ test(CalibrationPlanter, bothKeysDoNotMoveTheDrawbarOnTheWay) {
     f.Minus(true);
     f.Run(300);
     assertTrue(f.Closed());
-    assertTrue(f.Shows(3, "Dissel naar  -6 cm  "));
+    assertTrue(f.Shows(3, "Dissel rechts 6 cm  "));
     f.Run(300);
-    assertTrue(f.Shows(3, "Dissel naar   0 cm  "));
+    assertTrue(f.Shows(3, "Dissel midden 0 cm  "));
     f.Plus(false);
     f.Run(500);
     // The key that is still down moves nothing until it has been up.
@@ -241,10 +305,11 @@ test(CalibrationPlanter, readingsThatAreNoPositionStartOver) {
     f.StoreAt(500);
     f.StoreAt(505);
     f.StoreAt(510);
-    assertTrue(f.Shows(1, L_CAL_POS_BAD));
-    f.Run(1000);
+    // Stays until a key is chosen.
+    f.Run(5000);
     assertTrue(f.Title(L_CAL_POS));
     assertTrue(f.Shows(1, L_CAL_ACCEPT));
+    assertTrue(f.Shows(3, L_CAL_POS_BAD));
     f.Finish();
     assertEqual(static_cast<int>(f.settings.positionReadings[0]), 200);
 }
@@ -257,11 +322,14 @@ test(CalibrationPlanter, aLooseSensorIsNotStored) {
     f.Run(100);
     assertEqual(f.lcd.Row(3)[18], 'P');
     assertEqual(f.lcd.Row(3)[19], '!');
-    f.TapBoth(3000);
-    assertTrue(f.Shows(3, "Dissel naar  -6 cmP!"));
-    // Good again for half a second.
-    f.StoreAt(300);
-    assertTrue(strncmp(f.lcd.Row(3), "Dissel naar   0 cm", 18) == 0);
+    // Both keys do not store it, but they do lead out of the screen.
+    f.TapBoth();
+    assertTrue(f.Title(L_CAL_POS));
+    assertTrue(f.Shows(1, L_CAL_ACCEPT));
+    assertTrue(f.Shows(3, L_CAL_POS_BAD));
+    f.TapMinus();
+    f.Run(1000);
+    assertTrue(f.Title(L_CAL_KP));
 }
 
 test(CalibrationPlanter, theEndShutoffWorksHereToo) {
@@ -317,7 +385,7 @@ test(CalibrationPlanter, everySettingIsShownAndSaved) {
         { L_CAL_OFFSET,   false, "Offset:         0 cm", "Offset:        -1 cm" },
         { L_CAL_BYPASS,   false, "                 aan", "                 uit" },
         { L_CAL_SWAP,     true,  "                 uit", "                 aan" },
-        { L_CAL_ELEMENT,  true,  "In het werk      uit", "Geheven          aan" },
+        { L_CAL_ELEMENT,  true,  "Nu: in het werk     ", "Nu: geheven         " },
         { L_CAL_BAUD,     true,  "Baudrate:      38400", "Baudrate:      57600" },
         { L_CAL_QUAL,     false, "Quality:        4   ", "Quality:        2   " },
     };
@@ -359,10 +427,10 @@ test(CalibrationPlanter, thePlantingElementsStateIsLive) {
     f.Open();
     f.GoTo(L_CAL_ELEMENT);
     f.TapPlus();
-    assertEqual(f.lcd.Row(3), "In het werk      uit");
+    assertEqual(f.lcd.Row(3), "Nu: in het werk     ");
     f.InWork(false);
     f.Run(50);
-    assertEqual(f.lcd.Row(3), "Geheven          uit");
+    assertEqual(f.lcd.Row(3), "Nu: geheven         ");
 }
 
 test(CalibrationPlanter, minusAtTheEndKeepsTheOldSettings) {
@@ -446,13 +514,11 @@ test(CalibrationPlanter, oneCharacterOfTheLcdPerPass) {
 
 test(CalibrationPlanter, everyTextIsAsWideAsTheLcd) {
     const char* const texts[] = {
-        L_DEVICE, L_OFFSET, L_CAL_POS, L_CAL_POS_AD, L_CAL_POS_BAD, L_CAL_POS_BAD_2, L_CAL_MARGIN, L_CAL_MARGIN_AD,
+        L_DEVICE, L_OFFSET, L_CAL_POS, L_CAL_POS_RIGHT, L_CAL_POS_MIDDLE, L_CAL_POS_LEFT, L_CAL_POS_BAD, L_CAL_IN_WORK, L_CAL_LIFTED, L_CAL_MARGIN, L_CAL_MARGIN_AD,
         L_CAL_MAXPOS, L_CAL_MAXPOS_AD, L_CAL_OFFSET, L_CAL_OFFSET_AD, L_CAL_BYPASS, L_CAL_SWAP, L_CAL_ELEMENT,
         L_CAL_BAUD, L_CAL_BAUD_AD, L_CAL_COMPLETE, L_CAL_ON_USB, L_CAL_ON_USB_2,
     };
     for (const char* text : texts) {
         assertEqual(strlen(text), static_cast<size_t>(20));
     }
-    assertEqual(strlen(L_CAL_IN_WORK), static_cast<size_t>(16));
-    assertEqual(strlen(L_CAL_LIFTED), static_cast<size_t>(16));
 }

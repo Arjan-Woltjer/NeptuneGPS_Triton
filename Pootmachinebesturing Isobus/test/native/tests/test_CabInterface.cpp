@@ -327,6 +327,24 @@ test(CabInterface, auto_theOffsetIsStoredOnceItStands) {
     assertEqual(EEPROM.writes, writes);
 }
 
+test(CabInterface, anOffsetPutBackRightAfterACalibrationIsStoredToo) {
+    PlanterFixture f;
+    PlanterStorage::Save(f.settings);
+    f.session.Begin(SettingsOwner::Cab);
+    f.session.Set(SettingsOwner::Cab, PlanterSetting::Offset, 1);
+    f.session.Save(SettingsOwner::Cab);
+    f.Switch(true);
+    f.RunWithGps(200, 0);
+    f.Minus(true);
+    f.RunWithGps(200, 0);
+    f.Minus(false);
+    assertEqual(static_cast<int>(f.settings.offsetCm), 0);
+    f.RunWithGps(6000, 0);
+    PlanterSettings loaded;
+    PlanterStorage::Load(loaded);
+    assertEqual(static_cast<int>(loaded.offsetCm), 0);
+}
+
 test(CabInterface, theRtkQualityOfTheSettingsCounts) {
     PlanterFixture f;
     f.settings.rtkQuality = 2;

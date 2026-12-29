@@ -108,6 +108,7 @@ private:
     unsigned long resultMs = 0;
 
     int           key = 0;                  // -1 the - key, 1 the + key, 2 both
+    bool          bothSeen = false;         // since the keys were last up
     unsigned long keyMs = 0;                // since when
     bool          repeats = false;
     unsigned long lastStepMs = 0;

@@ -48,7 +48,7 @@ public:
     // and Manual, Auto goes to the setpoint.
     void Adjust(ControlMode mode, int direction);
 
-    // Closes every valve until the next Adjust().
+    // Closes every valve until the next Adjust(), and forgets the end stops.
     void Stop();
 
     // The planting element is down.

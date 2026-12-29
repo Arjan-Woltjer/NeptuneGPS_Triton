@@ -127,7 +127,11 @@ void CalibrationPlanter::step() {
 void CalibrationPlanter::readKeys() {
     const bool minus = digitalRead(LEFT_BUTTON_3) != 0;
     const bool plus = digitalRead(RIGHT_BUTTON_3) != 0;
-    const int now = minus && plus ? 2 : plus ? 1 : minus ? -1 : 0;
+    if (minus == plus) {
+        bothSeen = plus;
+    }
+    // After both, the key that comes up last does not count.
+    const int now = minus && plus ? 2 : bothSeen ? 0 : plus ? 1 : minus ? -1 : 0;
     if (now != key) {
         key = now;
         keyMs = millis();
@@ -153,11 +157,7 @@ void CalibrationPlanter::enter(uint8_t next) {
 }
 
 void CalibrationPlanter::ask() {
-    if (key == 2) {
-        // Not a choice; and the key that comes up last is not one either.
-        waitForRelease(Phase::Ask);
-    }
-    else if (pressed(1, kPressMs)) {
+    if (pressed(1, kPressMs)) {
         accept();
     }
     else if (pressed(-1, kPressMs)) {
@@ -209,7 +209,7 @@ void CalibrationPlanter::edit() {
 
 // Returns the way the drawbar must move.
 int CalibrationPlanter::point() {
-    if (pressed(2, kStoreMs) && implement->PositionSensorOk()) {
+    if (pressed(2, kStoreMs)) {
         storePoint();
         return 0;
     }
@@ -238,24 +238,32 @@ int CalibrationPlanter::point() {
 }
 
 void CalibrationPlanter::storePoint() {
-    readings[pointIndex] = static_cast<int16_t>(implement->GetSensorReading());
-    pointIndex++;
-    if (pointIndex < PlanterSettings::kPointCount) {
-        showPoint();
-        waitForRelease(Phase::Point);
+    bool usable = implement->PositionSensorOk();
+    if (usable) {
+        readings[pointIndex] = static_cast<int16_t>(implement->GetSensorReading());
+        pointIndex++;
+        if (pointIndex < PlanterSettings::kPointCount) {
+            showPoint();
+            waitForRelease(Phase::Point);
+            return;
+        }
+        usable = session->SetPosition(SettingsOwner::Cab, readings);
     }
-    else if (session->SetPosition(SettingsOwner::Cab, readings)) {
+    if (usable) {
         showResult(L_CAL_DONE, L_BLANK, L_BLANK, screen + 1);
     }
     else {
-        // The three readings do not make a position: from the start again.
-        showResult(L_CAL_POS_BAD, L_CAL_POS_BAD_2, L_BLANK, kPosition);
+        // A loose sensor, or three readings that make no position. Back to
+        // the question, where - goes on; the text stays until a key is chosen.
+        enter(kPosition);
+        lcd->WriteBuffer(L_CAL_POS_BAD, 3);
     }
 }
 
 void CalibrationPlanter::showPoint() {
-    lcd->WriteBuffer(L_CAL_POS_AD, 3);
-    LcdWriteNumber(lcd, PlanterSettings::kPositionPoints[pointIndex], 3, 12, 3);
+    static_assert(PlanterSettings::kCalibrationCm == 6, "the texts say 6 cm");
+    static const char* const kPoints[PlanterSettings::kPointCount] = { L_CAL_POS_RIGHT, L_CAL_POS_MIDDLE, L_CAL_POS_LEFT };
+    lcd->WriteBuffer(kPoints[pointIndex], 3);
 }
 
 void CalibrationPlanter::showValue() {
@@ -272,13 +280,12 @@ void CalibrationPlanter::showValue() {
             LcdWriteNumber(lcd, InterfaceGuidance::BaudFromIndex(static_cast<uint8_t>(value)), 3, 14, 6);
             break;
         case SettingKind::YesNo:
-            lcd->WriteBuffer(value != 0 ? L_CAL_ON : L_CAL_OFF, 3);
             if (setting() == PlanterSetting::InvertPlantingElement) {
                 // What the control would make of the sensor right now.
-                const char* text = implement->ElementInput() != (value != 0) ? L_CAL_IN_WORK : L_CAL_LIFTED;
-                for (uint8_t i = 0; text[i] != '\0'; i++) {
-                    lcd->WriteBuffer(text[i], 3, i);
-                }
+                lcd->WriteBuffer(implement->ElementInput() != (value != 0) ? L_CAL_IN_WORK : L_CAL_LIFTED, 3);
+            }
+            else {
+                lcd->WriteBuffer(value != 0 ? L_CAL_ON : L_CAL_OFF, 3);
             }
             break;
     }

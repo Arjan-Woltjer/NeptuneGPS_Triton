@@ -66,7 +66,9 @@ bool GParseNumber(const char* text, int16_t& value) {
 bool SettingsConsole::Feed(char c, unsigned long nowMs) {
     if (!collecting) {
         if (c != ':') {
-            return false;
+            // The "OK" in a pasted ":list" must not open the debug menu: that
+            // would take the ":save" that follows.
+            return session->GetOwner() == SettingsOwner::Serial;
         }
         collecting = true;
         tooLong = false;
@@ -148,7 +150,8 @@ void SettingsConsole::help() {
         out->print(' ');
         out->print(static_cast<int>(setting.lowest));
         out->print(setting.kind == SettingKind::RtkQuality ? " or " : "..");
-        out->println(static_cast<int>(setting.highest));
+        out->print(static_cast<int>(setting.highest));
+        out->println(setting.kind == SettingKind::Hundredths ? " (hundredths)" : "");
     }
     out->println("OK");
 }
@@ -250,16 +253,17 @@ bool SettingsConsole::openDraft() {
     if (session->GetOwner() == SettingsOwner::Serial) {
         return true;
     }
-    if (cab->GetState().mode == ControlMode::Auto) {
-        out->println("I:not while it steers: switch off first");
-        out->println("BUSY");
-        return false;
-    }
-    if (!session->Begin(SettingsOwner::Serial)) {
+    if (session->GetOwner() == SettingsOwner::Cab) {
         out->println("I:the calibration is open on the LCD");
         out->println("BUSY");
         return false;
     }
+    if (cab->GetState().mode == ControlMode::Auto || cab->GetButtons() != 0) {
+        out->println("I:not while it steers or a key is pressed; switch off first");
+        out->println("BUSY");
+        return false;
+    }
+    session->Begin(SettingsOwner::Serial);
     out->println("I:draft open; the planter does not steer until :save or :cancel");
     return true;
 }

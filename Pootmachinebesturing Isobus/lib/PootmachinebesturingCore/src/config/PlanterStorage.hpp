@@ -44,15 +44,20 @@ struct PlanterStorage {
 
     static constexpr uint8_t kLayoutVersion = 1;
 
+    // The flags byte.
+
     static constexpr uint8_t kFlagGps             = 0b00100000;    // always 1: there is no feeler sensor input yet
     static constexpr uint8_t kFlagPwmBypass       = 0b00001000;
     static constexpr uint8_t kFlagOnOffValve      = 0b00000100;    // always 1: the only valve block it drives
     static constexpr uint8_t kFlagInvertHydraulics = 0b00000010;
     static constexpr uint8_t kFlagInvertElement   = 0b00000001;
+    // The bits that are the same in every flags byte this firmware writes.
+    static constexpr uint8_t kFixedFlagsMask      = 0b11110100;
+    static constexpr uint8_t kFixedFlags          = kFlagGps | kFlagOnOffValve;
 
     // Puts what is stored into settings, which holds the defaults. A value
-    // out of range leaves its default; so does the whole block when another
-    // firmware wrote it.
+    // out of range leaves its default; so does the whole block when it is
+    // not this firmware's.
     static void Load(PlanterSettings& settings);
 
     static void Save(const PlanterSettings& settings);

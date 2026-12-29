@@ -34,6 +34,12 @@ void PlanterStorage::Load(PlanterSettings& settings) {
     if (EepromStore::ReadUint8(kVersion) != kLayoutVersion) {
         return;
     }
+    // The old Pootmachinebesturing writes 70-94 without touching the version;
+    // its automatic PWM lands on the flags.
+    const uint8_t flags = EepromStore::ReadUint8(kFlags);
+    if ((flags & kFixedFlagsMask) != kFixedFlags) {
+        return;
+    }
 
     int16_t readings[PlanterSettings::kPointCount];
     for (uint8_t i = 0; i < PlanterSettings::kPointCount; i++) {
@@ -55,7 +61,6 @@ void PlanterStorage::Load(PlanterSettings& settings) {
     SettingsTable::Set(settings, PlanterSetting::StartError, EepromStore::ReadUint8(kStartError));
     SettingsTable::Set(settings, PlanterSetting::MaxPosition, EepromStore::ReadUint8(kMaxPosition));
 
-    const uint8_t flags = EepromStore::ReadUint8(kFlags);
     settings.pwmBypass = (flags & kFlagPwmBypass) != 0;
     settings.invertHydraulics = (flags & kFlagInvertHydraulics) != 0;
     settings.invertPlantingElement = (flags & kFlagInvertElement) != 0;
@@ -79,7 +84,7 @@ void PlanterStorage::Save(const PlanterSettings& settings) {
     EepromStore::WriteUint8(kStartError, settings.startErrorCm);
     EepromStore::WriteUint8(kMaxPosition, settings.maxPositionCm);
 
-    uint8_t flags = kFlagGps | kFlagOnOffValve;
+    uint8_t flags = kFixedFlags;
     if (settings.pwmBypass) {
         flags |= kFlagPwmBypass;
     }

@@ -83,15 +83,12 @@ test(SettingsConsole, aListPastedIntoAnotherBoxCopiesThePlanter) {
     }
     ConsoleFixture to;
     to.settings = PlanterSettings();
-    size_t start = 0;
-    while (start < listed.size()) {
-        const size_t end = listed.find('\n', start);
-        const std::string line = listed.substr(start, end - start);
-        if (line[0] == ':') {
-            assertTrue(to.Answers(line.c_str(), "OK"));
-        }
-        start = end + 1;
+    // The whole output, "OK" too. What the console does not take opens the
+    // debug menu, and that would take the ":save".
+    for (char c : listed) {
+        assertTrue(to.console.Feed(c, 0));
     }
+    assertTrue(to.out.text.find("ERR") == std::string::npos);
     assertFalse(to.settings.positionCalibrated);
     assertTrue(to.Answers(":save", "OK"));
     assertEqual(static_cast<int>(to.settings.kp), 63);
@@ -146,6 +143,10 @@ test(SettingsConsole, readsOnlyItsOwnLines) {
     assertTrue(f.console.Feed('\r', 0));
     assertTrue(f.out.text == ":set kp 50\nOK\n");
     assertFalse(f.console.Feed('\n', 0));       // of a CR LF
+    f.Type(":set kp 60");
+    assertTrue(f.console.Feed('1', 0));
+    f.Type(":cancel");
+    assertFalse(f.console.Feed('1', 0));
 }
 
 test(SettingsConsole, aDraftHoldsTheControl) {
@@ -197,6 +198,21 @@ test(SettingsConsole, busyWhileItSteersOrWhileTheWizardIsOpen) {
     assertTrue(f.Type(":save") == "BUSY\n");
     assertTrue(f.Type(":cancel") == "BUSY\n");
     assertTrue(f.calibration->IsOpen());
+}
+
+test(SettingsConsole, busyWhileAKeyMovesTheDrawbar) {
+    ConsoleFixture f;
+    f.Plus(true);
+    f.Run(100);
+    assertTrue(f.Left());
+    // Pasted together, within one loop pass.
+    assertTrue(f.Answers(":set valveinv 1\n:save", "BUSY\n"));
+    f.Run(100);
+    assertTrue(f.Left());
+    assertFalse(f.settings.invertHydraulics);
+    f.Plus(false);
+    f.Run(10);
+    assertTrue(f.Answers(":set valveinv 1", "OK"));
 }
 
 test(SettingsConsole, cancelAndFiveIdleMinutesDropTheDraft) {

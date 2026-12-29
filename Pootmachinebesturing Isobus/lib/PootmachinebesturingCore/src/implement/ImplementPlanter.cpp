@@ -131,6 +131,8 @@ void ImplementPlanter::Stop() {
     correcting = 0;
     driving = 0;
     PlanterValves::Close();
+    // After a calibration the other direction may be the one at the end stop.
+    endShutoff.Begin(kShutoffMs, millis());
 }
 
 void ImplementPlanter::readSensor() {

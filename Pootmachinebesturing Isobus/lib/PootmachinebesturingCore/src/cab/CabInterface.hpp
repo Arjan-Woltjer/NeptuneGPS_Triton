@@ -92,8 +92,8 @@ private:
     bool          offsetRepeats = false;
     unsigned long offsetKeyMs = 0;
     int8_t        lastOffset;           // since lastOffsetMs
-    int8_t        savedOffset;
     unsigned long lastOffsetMs = 0;
+    bool          offsetPending = false;    // to be stored
 
     bool          stopLatched = false;
     unsigned long lastStopMs = 0;

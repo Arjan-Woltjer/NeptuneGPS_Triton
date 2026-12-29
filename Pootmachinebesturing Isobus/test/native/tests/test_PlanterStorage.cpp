@@ -151,6 +151,22 @@ test(PlanterStorage, anotherLayoutIsNotRead) {
     }
 }
 
+// The old Pootmachinebesturing writes 70-94, high byte first, and leaves the
+// version alone.
+test(PlanterStorage, whatTheOldFirmwareWroteOverItIsNotRead) {
+    EEPROM.eepromReset();
+    PlanterStorage::Save(GOther());
+    const uint8_t old[] = { 0, 201, 1, 172, 2, 175, 0, 201, 1, 172, 2, 175, 90, 255, 70, 255, 50, 255, 50, 255, 1, 255,
+                            0, 0, 44 };
+    for (size_t i = 0; i < sizeof(old); i++) {
+        EEPROM.write(70 + static_cast<int>(i), old[i]);
+    }
+    PlanterSettings loaded = GLoaded();
+    assertFalse(loaded.positionCalibrated);
+    assertFalse(loaded.invertHydraulics);
+    assertEqual(static_cast<int>(loaded.kp), 50);
+}
+
 test(PlanterStorage, aSpoiledByteCostsOnlyItsOwnSetting) {
     for (int address : { 10, 11, 72, 74, 76, 78, 80, 82, 86, 88 }) {
         EEPROM.eepromReset();

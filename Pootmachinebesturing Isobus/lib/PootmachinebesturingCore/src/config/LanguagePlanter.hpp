@@ -22,16 +22,18 @@
 
 #include "TritonText.hpp"
 
-// Every line is exactly 20 characters, the LCD's width, unless a comment says
-// otherwise.
+// Every line is exactly 20 characters, the LCD's width.
 #if defined NEDERLANDS
 #define L_DEVICE        " Pootm.best. v 2.00 "
 #define L_OFFSET        "Offset:             "
 // The calibration; the texts every project uses are in TritonText.hpp.
 #define L_CAL_POS       "Dissel calibratie   "
-#define L_CAL_POS_AD    "Dissel naar     cm  "
+// The points, PlanterSettings::kCalibrationCm to each side; the last two
+// columns are for the arrow, P! and E!.
+#define L_CAL_POS_RIGHT  "Dissel rechts 6 cm  "
+#define L_CAL_POS_MIDDLE "Dissel midden 0 cm  "
+#define L_CAL_POS_LEFT   "Dissel links  6 cm  "
 #define L_CAL_POS_BAD   "Meting onbruikbaar  "
-#define L_CAL_POS_BAD_2 "Opnieuw beginnen    "
 #define L_CAL_MARGIN    "Wijzig foutmarge    "
 #define L_CAL_MARGIN_AD "Foutmarge:        cm"
 #define L_CAL_MAXPOS    "Wijzig max. uitslag "
@@ -45,17 +47,18 @@
 #define L_CAL_BAUD_AD   "Baudrate:           "
 #define L_CAL_COMPLETE  "Calibratie afronden "
 #define L_CAL_ON_USB    "Calibratie via USB  "
-#define L_CAL_ON_USB_2  "Opslaan of annuleren"
-// The planting element's state, before "aan" or "uit".
-#define L_CAL_IN_WORK   "In het werk     "
-#define L_CAL_LIFTED    "Geheven         "
+#define L_CAL_ON_USB_2  "Opslaan/annul. op pc"
+// What the sensor of the planting element says right now.
+#define L_CAL_IN_WORK   "Nu: in het werk     "
+#define L_CAL_LIFTED    "Nu: geheven         "
 #elif defined ENGLISH
 #define L_DEVICE        "Planter control 2.00"
 #define L_OFFSET        "Offset:             "
 #define L_CAL_POS       "Drawbar calibration "
-#define L_CAL_POS_AD    "Drawbar to      cm  "
+#define L_CAL_POS_RIGHT  "Drawbar right 6 cm  "
+#define L_CAL_POS_MIDDLE "Drawbar mid.  0 cm  "
+#define L_CAL_POS_LEFT   "Drawbar left  6 cm  "
 #define L_CAL_POS_BAD   "Readings not usable "
-#define L_CAL_POS_BAD_2 "Start again         "
 #define L_CAL_MARGIN    "Adjust margin       "
 #define L_CAL_MARGIN_AD "Margin:           cm"
 #define L_CAL_MAXPOS    "Adjust max. position"
@@ -70,6 +73,6 @@
 #define L_CAL_COMPLETE  "Finish calibration  "
 #define L_CAL_ON_USB    "Calibration on USB  "
 #define L_CAL_ON_USB_2  "Save or cancel there"
-#define L_CAL_IN_WORK   "In work         "
-#define L_CAL_LIFTED    "Lifted          "
+#define L_CAL_IN_WORK   "Now: in work        "
+#define L_CAL_LIFTED    "Now: lifted         "
 #endif

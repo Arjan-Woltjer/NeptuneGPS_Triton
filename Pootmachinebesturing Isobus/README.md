@@ -75,7 +75,8 @@ tractor's stop button.
 ## Calibration
 
 Hold both keys for a second, in Manual or Hold. In Auto this does nothing: switch off
-first. On every screen `+` changes the item and `-` goes on to the next. While changing,
+first. If `+` moves the drawbar to the right in Manual, set `Kleppen omwisselen` and save
+before calibrating the drawbar. On every screen `+` changes the item and `-` goes on to the next. While changing,
 `+` and `-` set the value and both keys together finish it.
 
 | Screen | Range | Default | Console key |
@@ -91,7 +92,7 @@ first. On every screen `+` changes the item and `-` goes on to the next. While c
 | Wijzig offset | -20 to 20 cm | 0 | `offset` |
 | Snelheid met PWM | on: the bypass sets the speed; off: always full speed | on | `bypass` |
 | Kleppen omwisselen | when `+` moves the drawbar to the right | off | `valveinv` |
-| Pootelement omkeren | shows the state right now: `In het werk` or `Geheven` | off | `workinv` |
+| Pootelement omkeren | shows what the sensor says now; `+` and `-` turn it around | off | `workinv` |
 | Wijzig GPS baudrate | 4800-115200 | 38400 | `baud`, 0-7 |
 | Corrigeer RTK ident. | 4, or 2 for a receiver that reports RTK as 2 | 4 | `rtkq` |
 | Calibratie afronden | `+` saves everything, `-` keeps the old settings | | |
@@ -100,8 +101,8 @@ Nothing changes before the last screen. The control does not steer while the cal
 open, and the tractor's stop button closes it without saving.
 
 The three drawbar readings must all rise or all fall, at least 30 (of 1023) apart. If they
-do not, the LCD says `Meting onbruikbaar` and that screen starts again. `P!`: the sensor is
-loose, nothing can be stored.
+do not, or if the sensor is loose (`P!`), the LCD says `Meting onbruikbaar` and that screen
+starts again; `-` goes on without a new calibration.
 
 ## Settings over USB
 
@@ -110,13 +111,19 @@ Any serial terminal at 115200 baud. The commands are the plough's
 keys above: `:help`, `:list`, `:get <key>`, `:set <key> <value>`, `:save`, `:cancel`. To
 copy a box, paste the output of `:list` into the other one and type `:save`.
 
-The console never moves the valves. From the first `:set` until `:save` or `:cancel` the
-control does not steer and the cab keys do nothing. It answers `BUSY` in Auto and while the
-calibration is open on the LCD.
+The console takes whole numbers: KP, KI and KD in hundredths (50 is 0.50), on and off as 1
+and 0, and `baud` as 0-7 for 4800, 9600, 14400, 19200, 28800, 38400, 57600 and 115200. In
+the `_isobus` builds any other key opens the debug menu; `q` closes it again.
+
+No command moves the valves. From the first `:set` until `:save` or `:cancel` the control
+does not steer and the cab keys do nothing. **Switch off first:** with the switch on the
+control steers again as soon as the draft is closed, with the new settings after `:save`.
+Five minutes without a command close it too. The console answers `BUSY` in Auto, while a
+key is pressed and while the calibration is open on the LCD.
 
 The settings are in bytes 60-89 of the EEPROM, with version byte 4, and the receiver's in
-10 and 11. The addresses are in the memory map of NeptuneGPS Documentation; what an older
-planter firmware stored is not read.
+10 and 11. The addresses are in the memory map of NeptuneGPS Documentation. After another
+firmware has run on the box, calibrate again.
 
 ## Pins, Teensy 4.0
 
