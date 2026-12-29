@@ -45,6 +45,11 @@ void CabInterface::Update() {
     if (anyPressed && wasAuto != (state.mode == ControlMode::Auto)) {
         waitForRelease = true;
     }
+    if (bothPressed && state.mode == ControlMode::Auto) {
+        // Meant for the calibration, which does not open in Auto. The key
+        // that comes up last must not change the offset.
+        waitForRelease = true;
+    }
     if (!anyPressed) {
         waitForRelease = false;
     }
@@ -105,7 +110,8 @@ void CabInterface::readButtons() {
     const bool minus = digitalRead(LEFT_BUTTON_3) != 0;
     const bool plus = digitalRead(RIGHT_BUTTON_3) != 0;
     anyPressed = minus || plus;
-    if (!(minus && plus)) {
+    bothPressed = minus && plus;
+    if (!bothPressed) {
         // Check() lets the time for both keys run on under one held key; the
         // calibration would open as soon as the other one is touched.
         buttonPair.Begin(millis());

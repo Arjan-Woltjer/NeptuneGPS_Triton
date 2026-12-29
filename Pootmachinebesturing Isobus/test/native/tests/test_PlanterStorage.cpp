@@ -154,17 +154,29 @@ test(PlanterStorage, anotherLayoutIsNotRead) {
 // The old Pootmachinebesturing writes 70-94, high byte first, and leaves the
 // version alone.
 test(PlanterStorage, whatTheOldFirmwareWroteOverItIsNotRead) {
-    EEPROM.eepromReset();
-    PlanterStorage::Save(GOther());
-    const uint8_t old[] = { 0, 201, 1, 172, 2, 175, 0, 201, 1, 172, 2, 175, 90, 255, 70, 255, 50, 255, 50, 255, 1, 255,
-                            0, 0, 44 };
-    for (size_t i = 0; i < sizeof(old); i++) {
-        EEPROM.write(70 + static_cast<int>(i), old[i]);
+    // Whatever its automatic PWM, which lands on the flags.
+    for (int pwm = 0; pwm < 256; pwm++) {
+        EEPROM.eepromReset();
+        PlanterStorage::Save(GOther());
+        const uint8_t old[] = { 0, 201, 1, 172, 2, 175, 0, 201, 1, 172, 2, 175, 90, 255, static_cast<uint8_t>(pwm), 255,
+                                50, 255, 50, 255, 1, 255, 0, 0, 44 };
+        for (size_t i = 0; i < sizeof(old); i++) {
+            EEPROM.write(70 + static_cast<int>(i), old[i]);
+        }
+        const PlanterSettings loaded = GLoaded();
+        assertFalse(loaded.positionCalibrated);
+        assertFalse(loaded.invertHydraulics);
+        assertEqual(static_cast<int>(loaded.kp), 50);
     }
-    PlanterSettings loaded = GLoaded();
-    assertFalse(loaded.positionCalibrated);
-    assertFalse(loaded.invertHydraulics);
-    assertEqual(static_cast<int>(loaded.kp), 50);
+}
+
+test(PlanterStorage, aBoardThatHadTheOldFirmwareCanBeCalibrated) {
+    EEPROM.eepromReset();
+    for (int address = 70; address < 95; address++) {
+        EEPROM.write(address, 44);
+    }
+    PlanterStorage::Save(GOther());
+    assertTrue(GSame(GLoaded(), GOther()));
 }
 
 test(PlanterStorage, aSpoiledByteCostsOnlyItsOwnSetting) {

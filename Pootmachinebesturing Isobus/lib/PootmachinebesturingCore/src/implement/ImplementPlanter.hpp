@@ -48,7 +48,7 @@ public:
     // and Manual, Auto goes to the setpoint.
     void Adjust(ControlMode mode, int direction);
 
-    // Closes every valve until the next Adjust(), and forgets the end stops.
+    // Closes every valve until the next Adjust().
     void Stop();
 
     // The planting element is down.
@@ -97,6 +97,7 @@ private:
     bool        inManual = false;
     unsigned long manualSinceMs = 0;
     EndShutoff  endShutoff;
+    bool        inverted;               // the valves, when endShutoff last started
 
     float filteredReading = 0.0f;       // the position sensor, 0-1023
     unsigned long lastSampleMs = 0;

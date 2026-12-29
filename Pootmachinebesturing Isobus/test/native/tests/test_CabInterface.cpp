@@ -345,6 +345,23 @@ test(CabInterface, anOffsetPutBackRightAfterACalibrationIsStoredToo) {
     assertEqual(static_cast<int>(loaded.offsetCm), 0);
 }
 
+test(CabInterface, auto_bothKeysLeaveTheOffsetAlone) {
+    PlanterFixture f;
+    f.Switch(true);
+    f.RunWithGps(200, 0);
+    f.Plus(true);
+    f.Minus(true);
+    f.RunWithGps(1500, 0);
+    f.Minus(false);
+    f.RunWithGps(400, 0);
+    assertEqual(static_cast<int>(f.settings.offsetCm), 0);
+    f.Plus(false);
+    f.RunWithGps(100, 0);
+    f.Plus(true);
+    f.RunWithGps(150, 0);
+    assertEqual(static_cast<int>(f.settings.offsetCm), 1);
+}
+
 test(CabInterface, theRtkQualityOfTheSettingsCounts) {
     PlanterFixture f;
     f.settings.rtkQuality = 2;

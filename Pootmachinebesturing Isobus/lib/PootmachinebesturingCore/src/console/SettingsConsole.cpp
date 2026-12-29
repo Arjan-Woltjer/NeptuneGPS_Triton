@@ -174,8 +174,9 @@ void SettingsConsole::print(const PlanterSettingLine& setting) {
 void SettingsConsole::printPosition() {
     const PlanterSettings& settings = session->Current();
     if (!settings.positionCalibrated) {
-        // Not as a ":set" line: the defaults are not a calibration.
-        out->println("I:position not calibrated");
+        // Not as a ":set" line: the defaults are not a calibration. And
+        // without a ':', which would be a command when it is pasted.
+        out->println("(position not calibrated)");
         return;
     }
     out->print(":set ");

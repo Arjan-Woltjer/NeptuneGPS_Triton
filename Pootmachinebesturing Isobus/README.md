@@ -92,7 +92,7 @@ before calibrating the drawbar. On every screen `+` changes the item and `-` goe
 | Wijzig offset | -20 to 20 cm | 0 | `offset` |
 | Snelheid met PWM | on: the bypass sets the speed; off: always full speed | on | `bypass` |
 | Kleppen omwisselen | when `+` moves the drawbar to the right | off | `valveinv` |
-| Pootelement omkeren | shows what the sensor says now; `+` and `-` turn it around | off | `workinv` |
+| Pootelement omkeren | shows what the sensor says now; if that is wrong, press the other key (`+` reverses it, `-` does not) | off | `workinv` |
 | Wijzig GPS baudrate | 4800-115200 | 38400 | `baud`, 0-7 |
 | Corrigeer RTK ident. | 4, or 2 for a receiver that reports RTK as 2 | 4 | `rtkq` |
 | Calibratie afronden | `+` saves everything, `-` keeps the old settings | | |

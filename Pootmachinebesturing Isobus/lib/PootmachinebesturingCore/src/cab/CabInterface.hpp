@@ -86,6 +86,7 @@ private:
     ButtonPair   buttonPair;
     int          buttons = 0;       // -1 the - key, 1 the + key, 2 both held
     bool         anyPressed = false;
+    bool         bothPressed = false;
     bool         waitForRelease = false;
 
     int           offsetKey = 0;    // the key the offset timer runs for

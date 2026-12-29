@@ -143,6 +143,20 @@ test(CalibrationPlanter, theKeyThatComesUpLastDoesNothing) {
     assertTrue(point.Closed());
 }
 
+test(CalibrationPlanter, oneHoldStoresOnePoint) {
+    WizardFixture f;
+    f.Open();
+    f.TapPlus();
+    f.Both(true);
+    f.Run(600);
+    assertTrue(f.Shows(3, "Dissel midden 0 cm  "));
+    f.Minus(false);
+    f.Run(200);
+    f.Minus(true);
+    f.Run(1000);
+    assertTrue(f.Shows(3, "Dissel midden 0 cm  "));
+}
+
 test(CalibrationPlanter, swappingTheValvesFreesTheEndStop) {
     WizardFixture f;
     f.DrawbarAt(-6);

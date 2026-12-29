@@ -25,7 +25,7 @@ namespace triton
 {
 
 ImplementPlanter::ImplementPlanter(GuidanceSource* guidance, PlanterSettings* settings)
-    : guidance(guidance), settings(settings) {
+    : guidance(guidance), settings(settings), inverted(settings->invertHydraulics) {
     // Pulled up, as in 2023: an open input reads as "in work".
     pinMode(PLANTINGELEMENT_PIN_3, INPUT_PULLUP);
     pinMode(POSITION_SENS_PIN_3, INPUT);
@@ -99,6 +99,12 @@ void ImplementPlanter::Adjust(ControlMode mode, int direction) {
             break;
     }
 
+    if (settings->invertHydraulics != inverted) {
+        // The other direction is the one at the end stop now.
+        inverted = settings->invertHydraulics;
+        endShutoff.Begin(kShutoffMs, millis());
+    }
+
     // The end shutoff works in every mode, on the measured position. A closed
     // direction opens again once the drawbar has been driven the other way.
     const float moved = position - shutoffPosition;
@@ -131,8 +137,6 @@ void ImplementPlanter::Stop() {
     correcting = 0;
     driving = 0;
     PlanterValves::Close();
-    // After a calibration the other direction may be the one at the end stop.
-    endShutoff.Begin(kShutoffMs, millis());
 }
 
 void ImplementPlanter::readSensor() {

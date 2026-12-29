@@ -107,6 +107,8 @@ private:
     Phase         afterRelease = Phase::Ask;
     unsigned long resultMs = 0;
 
+    // After both keys, the one that comes up last: no key, but not up either.
+    static constexpr int kLastOfBoth = 3;
     int           key = 0;                  // -1 the - key, 1 the + key, 2 both
     bool          bothSeen = false;         // since the keys were last up
     unsigned long keyMs = 0;                // since when

@@ -106,7 +106,13 @@ test(SettingsConsole, anUncalibratedPositionIsNotPrintedAsOne) {
     f.settings.positionCalibrated = false;
     const std::string listed = f.Type(":list");
     assertTrue(listed.find(":set position") == std::string::npos);
-    assertTrue(listed.find("I:position not calibrated") != std::string::npos);
+    assertTrue(listed.find("(position not calibrated)") != std::string::npos);
+    // Pasted as it is, it gives no error.
+    ConsoleFixture to;
+    for (char c : listed) {
+        to.console.Feed(c, 0);
+    }
+    assertTrue(to.out.text.find("ERR") == std::string::npos);
 }
 
 test(SettingsConsole, wrongLinesChangeNothingAndOpenNothing) {
@@ -198,6 +204,20 @@ test(SettingsConsole, busyWhileItSteersOrWhileTheWizardIsOpen) {
     assertTrue(f.Type(":save") == "BUSY\n");
     assertTrue(f.Type(":cancel") == "BUSY\n");
     assertTrue(f.calibration->IsOpen());
+}
+
+test(SettingsConsole, swappingTheValvesInOnePasteFreesTheEndStop) {
+    ConsoleFixture f;
+    f.DrawbarAt(-6);
+    f.Plus(true);
+    f.Run(21000);
+    f.Plus(false);
+    f.Run(100);
+    f.Type(":set valveinv 1\n:save");
+    f.Plus(true);
+    f.Run(100);
+    assertFalse(f.implement->AtEndStop());
+    assertFalse(f.Closed());
 }
 
 test(SettingsConsole, busyWhileAKeyMovesTheDrawbar) {

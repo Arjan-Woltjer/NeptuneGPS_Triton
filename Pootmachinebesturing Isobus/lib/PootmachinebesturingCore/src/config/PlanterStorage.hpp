@@ -34,6 +34,8 @@ struct PlanterStorage {
     static constexpr uint16_t kPosition       = 60;     // 3 x int16; all -1: not calibrated
     static constexpr uint16_t kPwmManual      = 72;
     static constexpr uint16_t kPwmAuto        = 74;
+    static constexpr uint16_t kUnused1        = 73;     // these two are 0xFF, see Load()
+    static constexpr uint16_t kUnused2        = 75;
     static constexpr uint16_t kKp             = 76;
     static constexpr uint16_t kKi             = 78;
     static constexpr uint16_t kKd             = 80;
@@ -51,9 +53,6 @@ struct PlanterStorage {
     static constexpr uint8_t kFlagOnOffValve      = 0b00000100;    // always 1: the only valve block it drives
     static constexpr uint8_t kFlagInvertHydraulics = 0b00000010;
     static constexpr uint8_t kFlagInvertElement   = 0b00000001;
-    // The bits that are the same in every flags byte this firmware writes.
-    static constexpr uint8_t kFixedFlagsMask      = 0b11110100;
-    static constexpr uint8_t kFixedFlags          = kFlagGps | kFlagOnOffValve;
 
     // Puts what is stored into settings, which holds the defaults. A value
     // out of range leaves its default; so does the whole block when it is

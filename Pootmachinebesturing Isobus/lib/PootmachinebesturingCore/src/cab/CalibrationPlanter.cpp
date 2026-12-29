@@ -130,8 +130,7 @@ void CalibrationPlanter::readKeys() {
     if (minus == plus) {
         bothSeen = plus;
     }
-    // After both, the key that comes up last does not count.
-    const int now = minus && plus ? 2 : bothSeen ? 0 : plus ? 1 : minus ? -1 : 0;
+    const int now = minus && plus ? 2 : bothSeen ? kLastOfBoth : plus ? 1 : minus ? -1 : 0;
     if (now != key) {
         key = now;
         keyMs = millis();

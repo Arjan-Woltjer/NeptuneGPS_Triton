@@ -34,10 +34,9 @@ void PlanterStorage::Load(PlanterSettings& settings) {
     if (EepromStore::ReadUint8(kVersion) != kLayoutVersion) {
         return;
     }
-    // The old Pootmachinebesturing writes 70-94 without touching the version;
-    // its automatic PWM lands on the flags.
-    const uint8_t flags = EepromStore::ReadUint8(kFlags);
-    if ((flags & kFixedFlagsMask) != kFixedFlags) {
+    // The old Pootmachinebesturing writes 70-94 without touching the version.
+    // Two bytes this layout leaves empty then hold its position readings.
+    if (EepromStore::ReadUint8(kUnused1) != 0xFF || EepromStore::ReadUint8(kUnused2) != 0xFF) {
         return;
     }
 
@@ -61,6 +60,7 @@ void PlanterStorage::Load(PlanterSettings& settings) {
     SettingsTable::Set(settings, PlanterSetting::StartError, EepromStore::ReadUint8(kStartError));
     SettingsTable::Set(settings, PlanterSetting::MaxPosition, EepromStore::ReadUint8(kMaxPosition));
 
+    const uint8_t flags = EepromStore::ReadUint8(kFlags);
     settings.pwmBypass = (flags & kFlagPwmBypass) != 0;
     settings.invertHydraulics = (flags & kFlagInvertHydraulics) != 0;
     settings.invertPlantingElement = (flags & kFlagInvertElement) != 0;
@@ -75,6 +75,8 @@ void PlanterStorage::Save(const PlanterSettings& settings) {
         EepromStore::WriteInt16Le(kPosition + 2 * i,
                                   settings.positionCalibrated ? settings.positionReadings[i] : int16_t(-1));
     }
+    EepromStore::WriteUint8(kUnused1, 0xFF);
+    EepromStore::WriteUint8(kUnused2, 0xFF);
     EepromStore::WriteUint8(kPwmManual, settings.pwmManual);
     EepromStore::WriteUint8(kPwmAuto, settings.pwmAuto);
     EepromStore::WriteUint8(kKp, settings.kp);
@@ -84,7 +86,7 @@ void PlanterStorage::Save(const PlanterSettings& settings) {
     EepromStore::WriteUint8(kStartError, settings.startErrorCm);
     EepromStore::WriteUint8(kMaxPosition, settings.maxPositionCm);
 
-    uint8_t flags = kFixedFlags;
+    uint8_t flags = kFlagGps | kFlagOnOffValve;
     if (settings.pwmBypass) {
         flags |= kFlagPwmBypass;
     }
