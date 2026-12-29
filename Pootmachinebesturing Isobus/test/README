@@ -1,0 +1,23 @@
+
+`native/` holds the AUnit tests of ../lib/PootmachinebesturingCore/src/, run on
+the host (no Teensy attached):
+
+- `native/tests/test_<ClassName>.cpp` -- one per class. test_SteeringLaw.cpp has
+  the 2023 control law in it, as it was, and compares step by step.
+- `native/tests/PlanterFixture.hpp` -- a whole planter: sensor, buttons, GPS and
+  valves, run in loop passes of 10 ms.
+- `native/support/` -- small Arduino-shaped stubs. The pins behave as on a
+  Teensy 4.0: analogWrite() does nothing on a pin without PWM, and
+  digitalWrite() no longer reaches a pin analogWrite() has claimed.
+- `native/run_tests_msvc.ps1` -- the same binary with MSVC, for Windows without
+  GCC.
+
+To run them:
+
+    pio run -e native && .pio/build/native/program
+    test\native\run_tests_msvc.ps1      (Windows without GCC, after
+                                         pio pkg install -e native)
+
+GuidanceSource, EepromStore, ButtonPair, EndShutoff, Interpolation and LcdNumber are the real
+MeijWorks Libs code. Not covered here: src/main.cpp, and the receiver and
+ISOBUS channels, whose suites are in Ploegbesturing Isobus.

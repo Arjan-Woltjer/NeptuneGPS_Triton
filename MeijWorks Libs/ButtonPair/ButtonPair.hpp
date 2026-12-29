@@ -23,7 +23,8 @@ namespace triton
 
 // One copy of the CheckButtons() every machine's interface wrote out
 // (NeptuneGPS_Triton#177, seven copies). Check() returns
-//    2  both buttons held for delay1 * 4 ms (delay1 is a byte)
+//    2  both buttons held for delay1 * 4 ms (delay1 is a byte), counted from
+//       when the second one went down (#372)
 //   -1  left held, repeating every delay2 ms
 //    1  right held, repeating every delay2 ms
 //    0  otherwise
@@ -97,11 +98,11 @@ public:
 
 private:
     int held(int direction, unsigned char delay2, unsigned long nowMs) {
+        restartComboTimer = true;   // one key: the time for both has not begun
         if (nowMs - repeatStartMs >= delay2) {
             restartRepeatTimer = true;
             return direction;
         }
-        restartComboTimer = true;
         return 0;
     }
 

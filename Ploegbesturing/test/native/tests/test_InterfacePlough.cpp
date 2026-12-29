@@ -128,6 +128,52 @@ test(InterfacePlough, checkButtons_bothHeld_withDelay1_waitsForCombo) {
 }
 
 // ---------------------------------------------------------------------------
+// Update() -- the keys as the main loop reads them: 2 opens the calibration.
+// ---------------------------------------------------------------------------
+
+// Runs the loop every 10 ms for this long; true if 2 came out.
+static bool opensCalibration(InterfacePlough& iface, bool minus, bool plus, unsigned long ms) {
+    digitalReadValue(LEFT_BUTTON_2, minus);
+    digitalReadValue(RIGHT_BUTTON_2, plus);
+    for (unsigned long t = 0; t < ms; t += 10) {
+        millisValue(millis() + 10);
+        iface.Update();
+        if (iface.GetButtons() == 2) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// #372: the time of the first key counted for both.
+test(InterfacePlough, update_changingFromOneKeyToTheOther_doesNotOpenTheCalibration) {
+    for (int run = 0; run < 2; run++) {
+        const bool minusFirst = run == 1;
+        resetAll();
+        digitalReadValue(MODE_PIN_2, false);   // manual
+        ImplementPlough impl(nullptr, &mockGuidance);
+        InterfacePlough iface(nullptr, &mockLcd, &impl, &mockTractor, &mockGuidance);
+
+        assertFalse(opensCalibration(iface, minusFirst, !minusFirst, 3000));
+        assertEqual(iface.GetButtons(), (short int)(minusFirst ? -1 : 1));
+        assertFalse(opensCalibration(iface, true, true, 50));
+        assertFalse(opensCalibration(iface, !minusFirst, minusFirst, 3000));
+        assertEqual(iface.GetButtons(), (short int)(minusFirst ? 1 : -1));
+    }
+}
+
+test(InterfacePlough, update_bothKeysForASecond_openTheCalibration) {
+    resetAll();
+    digitalReadValue(MODE_PIN_2, false);   // manual
+    ImplementPlough impl(nullptr, &mockGuidance);
+    InterfacePlough iface(nullptr, &mockLcd, &impl, &mockTractor, &mockGuidance);
+
+    assertFalse(opensCalibration(iface, false, true, 3000));
+    assertFalse(opensCalibration(iface, true, true, 1000));
+    assertTrue(opensCalibration(iface, true, true, 100));
+}
+
+// ---------------------------------------------------------------------------
 // Update() -- AUTO/HOLD/MANUAL mode selection, asserted via GetMode().
 // ---------------------------------------------------------------------------
 

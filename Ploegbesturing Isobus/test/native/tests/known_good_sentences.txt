@@ -9,12 +9,10 @@ $GPXTE,A,A,0.159523,L,N*67
   xte=15 cm  (0.159523 * 100 truncated to int; sign from L/R not yet implemented)
 
 
-TRIMBLE (inner ROXTE sentence; SerialGuidanceChannel strips the outer binary packet before TrimbleParser sees it):
-ROXTE,0.050    xte= 5 cm
-ROXTE,-0.120   xte=-12 cm
-ROXTE,0.000    xte= 0 cm
-Note: TrimbleParser::useParityAsChecksum() returns true.
-      Full binary packet format: 0xBF '@' ROXTE,<value> 0x10 0x03  (Trimble binary protocol)
+TRIMBLE (binary packets from a Trimble display, hex, recorded 2026-04-23; format in TrimbleFrame.hpp):
+10 BF 40 14 00  52 4F 58 54 45 3A 20 31 2E 30 31 38 38  10 10  03 80  10 03
+                "ROXTE: 1.0188"                         length checksum
+  xte=101 cm  (length 16 is the byte 10, so it is sent twice)
 
 
 CAN OVER SERIAL (CAN frame data forwarded as NMEA-like ASCII hex on the GPS serial port):
