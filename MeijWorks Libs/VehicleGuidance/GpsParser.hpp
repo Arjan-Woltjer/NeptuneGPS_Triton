@@ -44,11 +44,6 @@ public:
     // sentence immediately after the checksum passes.
     virtual void commitTo(GuidanceSource* state) = 0;
 
-    // Return true if parity should be used as checksum directly.
-    // Used by TrimbleParser: the outer Trimble packet already verified
-    // integrity, so the inner ROXTE checksum is always parity itself.
-    virtual bool useParityAsChecksum() const { return false; }
-
     // The value of one hex digit, 0 for anything else. A 0 cannot tell a bad
     // digit from a real '0', so callers check the term with termIsHex() first.
     static byte hexToInt(char c) {

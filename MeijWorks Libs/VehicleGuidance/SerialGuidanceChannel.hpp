@@ -25,6 +25,7 @@
 #include "GpsParser.hpp"
 #include "GuidanceSource.hpp"
 #include "NmeaParser.hpp"
+#include "TrimbleFrame.hpp"
 #include "TrimbleParser.hpp"
 
 namespace triton
@@ -34,8 +35,9 @@ namespace triton
 // VehicleGps::Update(), and the non-CAN counterpart to a project's ISOBUS
 // guidance channel. Reads bytes from a HardwareSerial port, splits them into
 // terms, verifies checksums, and delegates sentence parsing to a set of
-// GpsParser subclasses that commit into a GuidanceSource. Trimble binary
-// packet framing (byte 191 / byte 3 / byte 16) is handled here.
+// GpsParser subclasses that commit into a GuidanceSource. A Trimble display's
+// cross-track error comes in binary packets instead: TrimbleFrame takes those
+// out of the same bytes, next to the sentence reader.
 class SerialGuidanceChannel {
 public:
     SerialGuidanceChannel(Stream* serialDebug, HardwareSerial* serialGps, GuidanceSource* guidance);
@@ -90,7 +92,7 @@ private:
     TrimbleParser   trimbleParser;
     CanSerialParser canSerialParser;
 
-    GpsParser* parsers[3];  // pointers into the three value members above
+    GpsParser* parsers[2];  // the parsers that read sentences: NMEA and CAN
     GpsParser* activeParse; // parser that claimed the current sentence
 
     // Low-level parsing state
@@ -98,9 +100,8 @@ private:
     byte         termNumber = 0;
     byte         termOffset = 0;
     byte         parity = 0;
-    byte         checksum = 0;
-    unsigned int sum = 0;
     bool         isChecksumTerm = false;
+    TrimbleFrame trimbleFrame;
 
     // Diagnostics: raw echo and the sentence tap, independent of the parser
     bool     rawEcho = false;
@@ -114,6 +115,10 @@ private:
     // Route the current term to the active parser or find a new active parser.
     // Returns true when a valid sentence was just committed.
     bool dispatchTerm();
+
+    // Commit the cross-track error from the Trimble packet that just ended.
+    // Returns false for a packet about something else.
+    bool commitTrimbleText();
 };
 
 }  // namespace triton

@@ -23,15 +23,14 @@
 namespace triton
 {
 
-// Handles Trimble ROXTE proprietary sentences.
-// The outer Trimble binary packet already verifies integrity, so the inner
-// ROXTE sentence uses parity directly as its checksum (useParityAsChecksum).
+// The cross-track error in a Trimble display's "ROXTE: <metres>" packet. There
+// is no checksum here: SerialGuidanceChannel only passes on the text of a
+// packet TrimbleFrame has verified.
 class TrimbleParser : public GpsParser {
 public:
     bool claimsSentenceType(const char* header) override;
     void parseTerm(byte termNumber, const char* term) override;
     void commitTo(GuidanceSource* state) override;
-    bool useParityAsChecksum() const override { return true; }
 
 private:
     int  newXte = 0;
