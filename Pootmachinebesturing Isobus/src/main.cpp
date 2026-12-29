@@ -53,18 +53,28 @@
 #include "isobus/PlanterName.hpp"
 #else
 // Without ISOBUS: the guidance messages on a plain, listen-only CAN bus
-// through ACAN_T4. No address claim, no VT.
+// through ACAN_T4, or ACAN on the Teensy 3.2. No address claim, no VT.
+#ifdef TEENSY32
+#include <ACAN.h>
+#else
 #include <ACAN_T4.h>
+#endif
 #include "CanFrameGuidanceChannel.hpp"
 #include "PlainCanGuidance.hpp"
 #ifndef ISOBUS_CAN_CHANNEL
 // An undefined macro reads as 0 in #if: every board would silently get FLEXCAN1.
 #error "ISOBUS_CAN_CHANNEL undefined: config/ConfigPlanter.hpp must be included before this point"
 #endif
+#ifdef TEENSY32
+#define GPlainCan ACAN::can0      // CAN0: pins 3 TX / 4 RX
+typedef ACANSettings GPlainCanSettings;
+#else
 #if ISOBUS_CAN_CHANNEL == 0
 #define GPlainCan ACAN_T4::can1   // FLEXCAN1: pins 22 TX / 23 RX
 #else
 #define GPlainCan ACAN_T4::can3   // FLEXCAN3: pins 31 TX / 30 RX
+#endif
+typedef ACAN_T4_Settings GPlainCanSettings;
 #endif
 #endif
 
@@ -111,7 +121,7 @@ static triton::CanReceiveQueueStats GReadCanReceiveQueueStats() {
     return stats;
 }
 #else
-// The CAN frames ACAN_T4 hands GHandleCanMessage().
+// The CAN frames GPlainCan hands GHandleCanMessage().
 triton::CanFrameGuidanceChannel* gCanChannel;
 static void GCanSetup();
 static void GHandleCanMessage(const CANMessage& inMessage);
@@ -258,7 +268,7 @@ void loop() {
 // The guidance filter set every MeijWorks module uses, on the board's own CAN
 // pins, feeding gCanGuidance.
 static void GCanSetup() {
-    triton::PlainCanBegin<ACAN_T4_Settings>(GPlainCan, gSerialDebug, GHandleCanMessage);
+    triton::PlainCanBegin<GPlainCanSettings>(GPlainCan, gSerialDebug, GHandleCanMessage);
 }
 
 static void GHandleCanMessage(const CANMessage& inMessage) {

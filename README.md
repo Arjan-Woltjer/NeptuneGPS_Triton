@@ -17,7 +17,7 @@ repository is a submodule.
 | `Spuitcomputer LD` | ESP32 | Haulm sprayer computer: dose calculation and pump PWM. |
 | `Spuitcomputer SP` | Teensy 4.1 | Hose-pump sprayer: dose from the tractor's wheel speed, no GPS. |
 | `Pootmachinebesturing` | Teensy 4.1 | Potato planter offset control, guidance over serial and raw CAN. **Not usable on a machine:** the left/right valve outputs do not switch properly on a Teensy 4.1 (`analogWrite` on pins 20/21, which have no PWM). #339 rebuilds it on ISOBUS. |
-| `Pootmachinebesturing Isobus` | Teensy 4.0 / 4.1 | Planter control on the `Kilverbakbesturing Isobus` layout (#339), with the 2023 control law: a receiver on the UART (NMEA, Trimble), plain CAN or ISOBUS. In progress, not on hardware yet. `Pootmachinebesturing` itself stays as it is. |
+| `Pootmachinebesturing Isobus` | Teensy 3.2 / 4.0 / 4.1 | Planter control on the `Kilverbakbesturing Isobus` layout (#339), with the 2023 control law: a receiver on the UART (NMEA, Trimble), plain CAN or ISOBUS. In progress, not on hardware yet. `Pootmachinebesturing` itself stays as it is. |
 | `Kilverbakbesturing` | Teensy 4.1 | Leveling bucket control, guidance over serial and raw CAN. **Not usable on a machine** until #312 is fixed: the same valve fault. |
 | `Kipperbesturing` | Teensy 4.1 | Trailer steering axle, proportional to the hitch/drawbar angle. |
 | `Rooierbesturing` | Teensy 4.1 | Left/right height of a windrower. |

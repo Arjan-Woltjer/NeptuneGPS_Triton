@@ -30,8 +30,9 @@
 // does nothing there, so they are only ever switched with digitalWrite().
 // OUTPUT_BYPASS_3 is the other way round: once analogWrite() has claimed a
 // pin, digitalWrite() no longer reaches it. Only PlanterValves writes them.
+// On a Teensy 3.2 all three have PWM; they are driven the same way.
 
-#ifdef TEENSY40
+#if defined(TEENSY40)
 
 // Digital input, 12 V on the connector
 #define PLANTINGELEMENT_PIN_3 2     // planting element sensor (input 1 connector)
@@ -43,6 +44,22 @@
 #define OUTPUT_RIGHT_3        20
 #define OUTPUT_LEFT_3         21
 #define OUTPUT_BYPASS_3       3     // PWM
+
+#elif defined(TEENSY32)
+
+// The Teensy 3.2 production board, with the pins of the 2023 firmware.
+
+// Digital input, 12 V on the connector
+#define PLANTINGELEMENT_PIN_3 2     // planting element sensor (input 1 connector)
+
+// Digital output. A14 is the 3.2's analog output, which digitalWrite() does
+// not reach: this LED stays off, as it did with the 2023 firmware.
+#define OUTPUT_LED_3          A14
+
+// FET outputs (23 is the spare FET)
+#define OUTPUT_RIGHT_3        20
+#define OUTPUT_LEFT_3         21
+#define OUTPUT_BYPASS_3       22    // PWM
 
 #else
 
@@ -59,7 +76,7 @@
 
 #endif
 
-// Analog input: the drawbar's position sensor (input 1 connector). A Teensy
-// 4.x pin takes 3.3 V at most, so what the board makes of the sensor's
-// voltage is measured before a sensor is connected.
+// Analog input: the drawbar's position sensor (input 1 connector). The pin
+// takes 3.3 V at most on every Teensy, so what the board makes of the
+// sensor's voltage is measured before a sensor is connected.
 #define POSITION_SENS_PIN_3   A0

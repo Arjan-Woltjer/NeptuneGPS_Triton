@@ -14,17 +14,18 @@ on the LCD) and only Manual works.
 
 | Env | Board | Guidance |
 |---|---|---|
+| `teensy32` | Teensy 3.2, the first box | receiver on the UART, or plain CAN (listen only) |
 | `teensy40_isobus` (default) | Teensy 4.0 | receiver on the UART, or ISOBUS |
 | `teensy41_isobus` | Teensy 4.1, besturing 0.1 | the same |
-| `teensy40` | Teensy 4.0 | receiver on the UART, or plain CAN (listen only) |
-| `teensy41_serial` | Teensy 4.1 | the same |
+| `teensy40` | Teensy 4.0 | as `teensy32` |
+| `teensy41_serial` | Teensy 4.1 | as `teensy32` |
 
 The UART reads NMEA and a Trimble display's own cross-track message. When both the
 UART and the bus give a cross-track error the UART is used; the choice only changes in
 Manual.
 
 The `_isobus` builds open the UART at the rate in the settings (38400 baud) and do not look
-for another one; the other two find the rate at start-up and store it.
+for another one; the other three find the rate at start-up and store it.
 
 ## How it steers
 
@@ -69,7 +70,7 @@ its end stop and the valve is closed. Driving the other way frees it. Without a 
 position sensor this also ends every key press after 20 s.
 
 Stop is left only through Manual: switch off and no key pressed for half a second, and
-no stop message for 3 s. It needs an `_isobus` build; the other two do not listen to the
+no stop message for 3 s. It needs an `_isobus` build; the other three do not listen to the
 tractor's stop button.
 
 ## Calibration
@@ -125,21 +126,24 @@ The settings are in bytes 60-89 of the EEPROM, with version byte 4, and the rece
 10 and 11. The addresses are in the memory map of NeptuneGPS Documentation. After another
 firmware has run on the box, calibrate again.
 
-## Pins, Teensy 4.0
+## Pins
 
-| Pin | What |
-|---|---|
-| 21 / 20 / 3 | left valve / right valve / bypass (PWM, 488 Hz) |
-| A0 | drawbar position sensor; **3.3 V at most** |
-| 2 | planting element sensor, pulled up: an open input counts as down |
-| 8 / 9 / 10 | switch / - key / + key |
-| 0 | receiver (Serial1) |
-| 22 / 23 | CAN TX / RX |
+| What | Teensy 3.2 | Teensy 4.0 |
+|---|---|---|
+| left valve / right valve | 21 / 20 | 21 / 20 |
+| bypass (PWM, 488 Hz) | 22 | 3 |
+| drawbar position sensor; **3.3 V at most** | A0 | A0 |
+| planting element sensor, pulled up: an open input counts as down | 2 | 2 |
+| switch / - key / + key | 8 / 9 / 10 | 8 / 9 / 10 |
+| receiver (Serial1) | 0 | 0 |
+| CAN TX / RX | 3 / 4 | 22 / 23 |
+
+The Teensy 3.2 has the pins of the 2023 firmware.
 
 ## Build and test
 
 ```
-pio run -e teensy40_isobus
+pio run -e teensy32
 pio run -e native && .pio/build/native/program
 ```
 
