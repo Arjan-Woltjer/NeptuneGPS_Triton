@@ -269,6 +269,45 @@ test(TrimbleParser, blank_xte_is_not_committed) {
     assertEqual(state.GetXteTimestamp(), (unsigned long)1000);
 }
 
+// Text instead of a number is nothing to report either, not 0 cm. The same for
+// a value that does not fit the source's int on a 16-bit board.
+test(TrimbleParser, xte_that_is_not_a_usable_number_is_not_committed) {
+    const char* const bad[] = { "-", "--", "---", "--.--", "N/A", "none", "nan", "-nan", "inf", "1,0188", "1.0x8",
+                                "!2.6", ".", "0.05m", "330", "-330", "656", "1e9" };
+    for (const char* value : bad) {
+        GuidanceSource state;
+        millisValue(1000);
+        state.SetXte(25);
+        TrimbleParser p;
+        p.claimsSentenceType("ROXTE");
+        p.parseTerm(1, value);
+        millisValue(3000);
+        p.commitTo(&state);
+        assertEqual(state.GetXte(), 25);
+        assertEqual(state.GetXteTimestamp(), (unsigned long)1000);
+    }
+}
+
+// Five digits turn into an exponent below 0.1 mm.
+test(TrimbleParser, xte_with_exponent_is_read) {
+    GuidanceSource state;
+    state.SetXte(25);
+    TrimbleParser p;
+    p.claimsSentenceType("ROXTE");
+    p.parseTerm(1, "-5.3e-05");
+    p.commitTo(&state);
+    assertEqual(state.GetXte(), 0);
+}
+
+test(TrimbleParser, xte_far_from_the_line) {
+    GuidanceSource state;
+    TrimbleParser p;
+    p.claimsSentenceType("ROXTE");
+    p.parseTerm(1, "-319.5");
+    p.commitTo(&state);
+    assertEqual(state.GetXte(), -31950);
+}
+
 // ---------------------------------------------------------------------------
 // CanSerialParser -- CAN frames forwarded as ASCII hex (see known_good_sentences.txt)
 // ---------------------------------------------------------------------------

@@ -288,6 +288,61 @@ test(SerialGuidanceChannel, trimble_packet_with_bad_checksum_or_length_is_not_co
     }
 }
 
+// Listening can start in the middle of a packet, or just behind its first 10.
+test(SerialGuidanceChannel, trimble_packet_without_its_first_byte_is_read) {
+    FakeGpsSerial serial;
+    GuidanceSource g;
+    SerialGuidanceChannel ch(nullptr, &serial, &g);
+    serial.Feed(kTrimbleRecorded + 1, sizeof(kTrimbleRecorded) - 1);
+    assertTrue(ch.Update());
+    assertEqual(g.GetXte(), 101);
+}
+
+// Most packets are longer than TrimbleFrame's buffer (a GGA one is 96 bytes).
+// None may write outside it, and the next short one has to be read.
+test(TrimbleFrame, long_packets_stay_inside_the_buffer) {
+    struct {
+        uint8_t      before[8];
+        TrimbleFrame frame;
+        uint8_t      after[400];
+    } guarded;
+    memset(guarded.before, 0x5A, sizeof(guarded.before));
+    memset(guarded.after, 0x5A, sizeof(guarded.after));
+
+    const int lengths[] = { 32, 33, 39, 96, 300 };
+    for (int length : lengths) {
+        bool good = guarded.frame.Push(0x10) || guarded.frame.Push(0xBF);
+        for (int i = 0; i < length; i++) good = guarded.frame.Push('A') || good;
+        good = guarded.frame.Push(0x10) || guarded.frame.Push(0x03) || good;
+        assertFalse(good);
+        for (uint8_t b : guarded.before) assertEqual((int)b, 0x5A);
+        for (uint8_t b : guarded.after) assertEqual((int)b, 0x5A);
+
+        for (uint8_t b : kTrimbleRecorded) good = guarded.frame.Push(b);
+        assertTrue(good);
+        assertEqual(guarded.frame.Text(), "ROXTE: 1.0188");
+    }
+}
+
+// Same text, good length and checksum, but a packet of another kind.
+test(TrimbleFrame, only_text_packets_are_taken) {
+    const uint8_t kinds[][3] = { { 0x40, 0x14, 0x00 }, { 0x41, 0x14, 0x00 }, { 0x40, 0x15, 0x00 }, { 0x40, 0x14, 0x01 } };
+    for (const auto& kind : kinds) {
+        TrimbleFrame frame;
+        frame.Push(0x10);
+        frame.Push(0xBF);
+        for (uint8_t b : kind) frame.Push(b);
+        for (const char* c = "ABC"; *c; c++) frame.Push(uint8_t(*c));
+        frame.Push(6);
+        const uint16_t total = uint16_t(kind[0] + kind[1] + kind[2] + 'A' + 'B' + 'C' + 6);
+        frame.Push(uint8_t(total >> 8));
+        frame.Push(uint8_t(total & 0xFF));
+        frame.Push(0x10);
+        const bool good = frame.Push(0x03);
+        assertEqual(good, kind[0] == 0x40 && kind[1] == 0x14 && kind[2] == 0x00);
+    }
+}
+
 // The display sends more than the XTE, in the same packets.
 test(SerialGuidanceChannel, trimble_other_packets_leave_the_xte_alone) {
     FakeGpsSerial serial;
@@ -321,17 +376,24 @@ test(SerialGuidanceChannel, trimble_packet_with_blank_xte_keeps_the_timestamp) {
     assertEqual(g.GetXteTimestamp(), (unsigned long)1000);
 }
 
-// A packet that lost bytes on the way costs itself, not the one after it.
+// A packet that lost its end costs itself, not the one after it. Only a cut
+// right behind a 10 costs the next one too, because its first 10 then looks
+// like the second half of a pair. The one after that is read.
 test(SerialGuidanceChannel, trimble_packet_after_a_cut_one_is_read) {
     TrimblePacket cut("ROXTE: 0.9");
     TrimblePacket good("ROXTE: 0.0512");
     for (size_t n = 1; n < cut.len; n++) {
-        if (n == 1 || cut.bytes[n - 1] == 0x10) continue;   // cut behind a DLE: the next byte belongs to it
+        const bool behindDle = n > 1 && cut.bytes[n - 1] == 0x10;
         FakeGpsSerial serial;
         GuidanceSource g;
         SerialGuidanceChannel ch(nullptr, &serial, &g);
+        g.SetXte(-99);
         serial.Feed(cut.bytes, n);
         serial.Feed(good.bytes, good.len);
+        if (behindDle) {
+            if (!ch.Update()) assertEqual(g.GetXte(), -99);
+            serial.Feed(good.bytes, good.len);
+        }
         assertTrue(ch.Update());
         assertEqual(g.GetXte(), 5);
     }
