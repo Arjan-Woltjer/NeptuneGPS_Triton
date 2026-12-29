@@ -16,8 +16,10 @@
   You should have received a copy of the GNU Lesser General Public License
   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
-#include <AUnit.h>
+// Before Arduino.h, whose min() and max() macros break GCC's <math.h>.
 #include <math.h>
+
+#include <AUnit.h>
 #include <string.h>
 
 #include "PlanterFixture.hpp"
