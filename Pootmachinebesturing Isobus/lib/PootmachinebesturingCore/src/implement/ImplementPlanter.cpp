@@ -25,13 +25,13 @@ namespace triton
 {
 
 ImplementPlanter::ImplementPlanter(GuidanceSource* guidance, PlanterSettings* settings)
-    : guidance(guidance), settings(settings) {
+    : guidance(guidance), settings(settings), inverted(settings->invertHydraulics) {
     // Pulled up, as in 2023: an open input reads as "in work".
     pinMode(PLANTINGELEMENT_PIN_3, INPUT_PULLUP);
     pinMode(POSITION_SENS_PIN_3, INPUT);
 
     const int reading = analogRead(POSITION_SENS_PIN_3);
-    sensorOk = reading > kReadingMin && reading < kReadingMax;
+    sensorOk = isPosition(reading);
     filteredReading = reading;
     lastSampleMs = millis();
     lastBadReadingMs = lastSampleMs;
@@ -99,6 +99,12 @@ void ImplementPlanter::Adjust(ControlMode mode, int direction) {
             break;
     }
 
+    if (settings->invertHydraulics != inverted) {
+        // The other direction is the one at the end stop now.
+        inverted = settings->invertHydraulics;
+        endShutoff.Begin(kShutoffMs, millis());
+    }
+
     // The end shutoff works in every mode, on the measured position. A closed
     // direction opens again once the drawbar has been driven the other way.
     const float moved = position - shutoffPosition;
@@ -133,13 +139,9 @@ void ImplementPlanter::Stop() {
     PlanterValves::Close();
 }
 
-bool ImplementPlanter::InWork() const {
-    return (digitalRead(PLANTINGELEMENT_PIN_3) != 0) != settings->invertPlantingElement;
-}
-
 void ImplementPlanter::readSensor() {
     const int reading = analogRead(POSITION_SENS_PIN_3);
-    if (reading <= kReadingMin || reading >= kReadingMax) {
+    if (!isPosition(reading)) {
         // Not a position: the last good one stands.
         sensorOk = false;
         lastBadReadingMs = millis();

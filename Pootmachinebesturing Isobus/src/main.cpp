@@ -23,9 +23,13 @@
 #include <Wire.h>
 
 #include "cab/CabInterface.hpp"
+#include "cab/CalibrationPlanter.hpp"
 #include "config/ConfigPlanter.hpp"
 #include "config/LanguagePlanter.hpp"
 #include "config/PlanterSettings.hpp"
+#include "config/PlanterStorage.hpp"
+#include "config/SettingsSession.hpp"
+#include "console/SettingsConsole.hpp"
 #include "GuidanceSource.hpp"
 #include "implement/ImplementPlanter.hpp"
 #include "implement/PlanterValves.hpp"
@@ -78,6 +82,9 @@ triton::PlanterSettings        gSettings;
 triton::InterfaceI2CLCD*       gLcd;
 triton::ImplementPlanter*      gImplement;
 triton::CabInterface*          gInterface;
+triton::SettingsSession        gSession(&gSettings);
+triton::CalibrationPlanter*    gCalibration;
+triton::SettingsConsole*       gConsole;
 
 // Each guidance source feeds its own GuidanceSource; every loop() pass copies
 // the one in use into gGuidance, which is all the rest reads.
@@ -86,6 +93,7 @@ triton::GuidanceSource*        gUartGuidance;
 triton::GuidanceSource*        gCanGuidance;
 triton::GuidanceSelector       gSelector;
 triton::SerialGuidanceChannel* gUartChannel;
+uint8_t                        gUartBaudIndex;      // what Serial1 is open at
 #ifdef ISOBUS
 triton::IsobusGuidanceChannel* gGuidanceChannel;
 triton::IsobusDebugMenu*       gDebugMenu;
@@ -137,6 +145,9 @@ void setup() {
     gLcd->WriteBuffer(L_AUTHOR, 3);
     gLcd->WriteScreen(-1);
 
+    // Before anything reads them.
+    triton::PlanterStorage::Load(gSettings);
+
     // The guidance data, the implement and the cab interface have no CAN
     // dependency, so they are built first: the ISOBUS guidance channel feeds
     // gCanGuidance and stops gInterface from its callbacks.
@@ -145,6 +156,8 @@ void setup() {
     gCanGuidance  = new triton::GuidanceSource();
     gImplement = new triton::ImplementPlanter(gGuidance, &gSettings);
     gInterface = new triton::CabInterface(gLcd, gImplement, gGuidance, &gSettings);
+    gCalibration = new triton::CalibrationPlanter(gLcd, gImplement, gInterface, &gSession);
+    gConsole = new triton::SettingsConsole(gSerialDebug, &gSession, gInterface);
 
     gUartChannel = new triton::SerialGuidanceChannel(gSerialDebug, gSerialGps, gUartGuidance);
 
@@ -171,14 +184,21 @@ void setup() {
     gDebugMenu = new triton::IsobusDebugMenu(gSerialDebug, gGuidanceChannel, gGuidance);
     gDebugMenu->Begin();
     gDebugMenu->SetCanReceiveQueueStatsSource(GReadCanReceiveQueueStats);
+    // The menu hands the console the lines that start with ':'.
+    gDebugMenu->SetInputFilter([](char c) { return gConsole->Feed(c, millis()); });
 #else
     gCanChannel = new triton::CanFrameGuidanceChannel(gCanGuidance);
     GCanSetup();
 
     // Blocking receiver baudrate autodetect on the LCD, from the set rate on.
     triton::InterfaceGuidance detect(gLcd, gUartChannel, gUartGuidance);
-    detect.DetectBaudrate(gSettings.gpsBaudIndex, triton::InterfaceGuidance::kAll);
+    const byte found = detect.DetectBaudrate(gSettings.gpsBaudIndex, triton::InterfaceGuidance::kAll);
+    if (found != triton::InterfaceGuidance::kNotFound && found != gSettings.gpsBaudIndex) {
+        gSettings.gpsBaudIndex = found;
+        triton::PlanterStorage::SaveBaudrate(found);
+    }
 #endif
+    gUartBaudIndex = gSettings.gpsBaudIndex;
 
     // Delay for splashscreen
     delay(2000);
@@ -205,7 +225,12 @@ void loop() {
     GPlainCan.dispatchReceivedMessage();
 #endif
 
-    // The receiver on the UART, feeding gUartGuidance.
+    // The receiver on the UART, feeding gUartGuidance. A new rate from the
+    // calibration goes in at once.
+    if (gUartBaudIndex != gSettings.gpsBaudIndex) {
+        gUartBaudIndex = gSettings.gpsBaudIndex;
+        gUartChannel->ApplyBaudrate(triton::InterfaceGuidance::BaudFromIndex(gUartBaudIndex));
+    }
     gUartChannel->Update();
 
     gSelector.Update(*gGuidance, *gUartGuidance, *gCanGuidance,
@@ -213,9 +238,17 @@ void loop() {
 
 #ifdef ISOBUS
     gDebugMenu->Update();
+#else
+    while (gSerialDebug->available()) {
+        gConsole->Feed(static_cast<char>(gSerialDebug->read()), millis());
+    }
 #endif
+    gConsole->Update(millis());
 
-    gInterface->Update();
+    // One of the two has the LCD, the keys and the valves.
+    if (!gCalibration->Update()) {
+        gInterface->Update();
+    }
 }
 
 #ifndef ISOBUS

@@ -18,6 +18,6 @@ To run them:
     test\native\run_tests_msvc.ps1      (Windows without GCC, after
                                          pio pkg install -e native)
 
-GuidanceSource, ButtonPair, EndShutoff, Interpolation and LcdNumber are the real
+GuidanceSource, EepromStore, ButtonPair, EndShutoff, Interpolation and LcdNumber are the real
 MeijWorks Libs code. Not covered here: src/main.cpp, and the receiver and
 ISOBUS channels, whose suites are in Ploegbesturing Isobus.

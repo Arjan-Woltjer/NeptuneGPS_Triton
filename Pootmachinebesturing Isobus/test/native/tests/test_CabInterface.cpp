@@ -23,6 +23,7 @@
 #include <string.h>
 
 #include "PlanterFixture.hpp"
+#include "config/PlanterStorage.hpp"
 
 using namespace triton;
 
@@ -301,4 +302,74 @@ test(CabInterface, stop_aSwitchThatBouncesDoesNotEndIt) {
     f.RunWithGps(1000, 5);
     assertTrue(f.ModeIs(ControlMode::Stop));
     assertTrue(f.Closed());
+}
+
+test(CabInterface, auto_theOffsetIsStoredOnceItStands) {
+    PlanterFixture f;
+    PlanterStorage::Save(f.settings);
+    f.Switch(true);
+    f.RunWithGps(200, 0);
+    EEPROM.changes = 0;
+    f.Plus(true);
+    f.RunWithGps(2200, 0);
+    f.Plus(false);
+    const int offset = f.settings.offsetCm;
+    assertEqual(offset, 5);
+    f.RunWithGps(4000, 0);
+    assertEqual(EEPROM.changes, 0);
+    f.RunWithGps(1500, 0);
+    assertEqual(EEPROM.changes, 1);
+    PlanterSettings loaded;
+    PlanterStorage::Load(loaded);
+    assertEqual(static_cast<int>(loaded.offsetCm), offset);
+    const int writes = EEPROM.writes;
+    f.RunWithGps(20000, 0);
+    assertEqual(EEPROM.writes, writes);
+}
+
+test(CabInterface, anOffsetPutBackRightAfterACalibrationIsStoredToo) {
+    PlanterFixture f;
+    PlanterStorage::Save(f.settings);
+    f.session.Begin(SettingsOwner::Cab);
+    f.session.Set(SettingsOwner::Cab, PlanterSetting::Offset, 1);
+    f.session.Save(SettingsOwner::Cab);
+    f.Switch(true);
+    f.RunWithGps(200, 0);
+    f.Minus(true);
+    f.RunWithGps(200, 0);
+    f.Minus(false);
+    assertEqual(static_cast<int>(f.settings.offsetCm), 0);
+    f.RunWithGps(6000, 0);
+    PlanterSettings loaded;
+    PlanterStorage::Load(loaded);
+    assertEqual(static_cast<int>(loaded.offsetCm), 0);
+}
+
+test(CabInterface, auto_bothKeysLeaveTheOffsetAlone) {
+    PlanterFixture f;
+    f.Switch(true);
+    f.RunWithGps(200, 0);
+    f.Plus(true);
+    f.Minus(true);
+    f.RunWithGps(1500, 0);
+    f.Minus(false);
+    f.RunWithGps(400, 0);
+    assertEqual(static_cast<int>(f.settings.offsetCm), 0);
+    f.Plus(false);
+    f.RunWithGps(100, 0);
+    f.Plus(true);
+    f.RunWithGps(150, 0);
+    assertEqual(static_cast<int>(f.settings.offsetCm), 1);
+}
+
+test(CabInterface, theRtkQualityOfTheSettingsCounts) {
+    PlanterFixture f;
+    f.settings.rtkQuality = 2;
+    f.Switch(true);
+    f.RunWithGps(200, 0);
+    assertTrue(f.HoldIs(HoldReason::Quality));
+    f.Gps(0);
+    f.guidance.SetQuality(2);
+    f.Run(10);
+    assertTrue(f.ModeIs(ControlMode::Auto));
 }

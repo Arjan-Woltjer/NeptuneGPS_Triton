@@ -19,6 +19,7 @@
 #include "CabInterface.hpp"
 
 #include "../config/LanguagePlanter.hpp"
+#include "../config/PlanterStorage.hpp"
 #include "../state/SteerGates.hpp"
 #include "LcdNumber.hpp"
 
@@ -27,7 +28,7 @@ namespace triton
 
 CabInterface::CabInterface(InterfaceI2CLCD* lcd, ImplementPlanter* implement, GuidanceSource* guidance,
                            PlanterSettings* settings)
-    : lcd(lcd), implement(implement), guidance(guidance), settings(settings) {
+    : lcd(lcd), implement(implement), guidance(guidance), settings(settings), lastOffset(settings->offsetCm) {
     pinMode(LEFT_BUTTON_3, INPUT);
     pinMode(RIGHT_BUTTON_3, INPUT);
     pinMode(MODE_PIN_3, INPUT);
@@ -44,6 +45,11 @@ void CabInterface::Update() {
     if (anyPressed && wasAuto != (state.mode == ControlMode::Auto)) {
         waitForRelease = true;
     }
+    if (bothPressed && state.mode == ControlMode::Auto) {
+        // Meant for the calibration, which does not open in Auto. The key
+        // that comes up last must not change the offset.
+        waitForRelease = true;
+    }
     if (!anyPressed) {
         waitForRelease = false;
     }
@@ -51,6 +57,7 @@ void CabInterface::Update() {
         buttons = 0;
     }
     changeOffset();
+    saveOffset();
 
     implement->Update(state.mode);
     implement->Adjust(state.mode, buttons);
@@ -70,6 +77,7 @@ void CabInterface::RequestStop() {
 ControlState CabInterface::nextState() {
     const bool switchOn = digitalRead(MODE_PIN_3) != 0;
     ControlState next;
+    guidance->SetRtkQuality(settings->rtkQuality);
     next.hold = SteerHoldReason(*guidance, settings->positionCalibrated, implement->PositionSensorOk(), millis());
 
     if (stopLatched && stopEnds(switchOn)) {
@@ -102,6 +110,12 @@ void CabInterface::readButtons() {
     const bool minus = digitalRead(LEFT_BUTTON_3) != 0;
     const bool plus = digitalRead(RIGHT_BUTTON_3) != 0;
     anyPressed = minus || plus;
+    bothPressed = minus && plus;
+    if (!bothPressed) {
+        // Check() lets the time for both keys run on under one held key; the
+        // calibration would open as soon as the other one is touched.
+        buttonPair.Begin(millis());
+    }
     buttons = buttonPair.Check(minus, plus, 255, 0, millis());
 }
 
@@ -124,13 +138,36 @@ void CabInterface::changeOffset() {
     }
 }
 
+// Not at once: a held key would store every centimetre it passes.
+void CabInterface::saveOffset() {
+    if (settings->offsetCm != lastOffset) {
+        lastOffset = settings->offsetCm;
+        lastOffsetMs = millis();
+        offsetPending = true;
+    }
+    if (offsetPending && millis() - lastOffsetMs >= kOffsetSaveMs) {
+        offsetPending = false;
+        PlanterStorage::SaveOffset(lastOffset);
+    }
+}
+
 void CabInterface::DrawScreen() {
+    drawLabels();
+    updateValues();
+    lcd->WriteScreen(-1);
+}
+
+void CabInterface::Resume() {
+    waitForRelease = true;
+    drawLabels();
+    updateValues();
+}
+
+void CabInterface::drawLabels() {
     lcd->WriteBuffer(L_OFFSET, 0);
     lcd->WriteBuffer(L_A_POS, 1);
     lcd->WriteBuffer(L_SETPOINT, 2);
     lcd->WriteBuffer(L_XTE, 3);
-    updateValues();
-    lcd->WriteScreen(-1);
 }
 
 void CabInterface::updateValues() {

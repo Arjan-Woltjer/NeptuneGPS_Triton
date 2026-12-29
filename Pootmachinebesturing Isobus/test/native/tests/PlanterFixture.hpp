@@ -21,7 +21,9 @@
 #include <Arduino.h>
 
 #include "cab/CabInterface.hpp"
+#include "cab/CalibrationPlanter.hpp"
 #include "config/PlanterSettings.hpp"
+#include "config/SettingsSession.hpp"
 #include "GuidanceSource.hpp"
 #include "implement/ImplementPlanter.hpp"
 #include "implement/PlanterValves.hpp"
@@ -34,9 +36,12 @@ struct PlanterFixture {
     InterfaceI2CLCD           lcd;
     triton::ImplementPlanter* implement;
     triton::CabInterface*     cab;
+    triton::SettingsSession   session{ &settings };
+    triton::CalibrationPlanter* calibration;
 
     PlanterFixture() {
         resetArduinoStub();
+        EEPROM.eepromReset();
         settings.positionReadings[0] = 200;
         settings.positionReadings[1] = 500;
         settings.positionReadings[2] = 800;
@@ -47,9 +52,11 @@ struct PlanterFixture {
         triton::PlanterValves::Begin();
         implement = new triton::ImplementPlanter(&guidance, &settings);
         cab = new triton::CabInterface(&lcd, implement, &guidance, &settings);
+        calibration = new triton::CalibrationPlanter(&lcd, implement, cab, &session);
         cab->DrawScreen();
     }
     ~PlanterFixture() {
+        delete calibration;
         delete cab;
         delete implement;
     }
@@ -69,18 +76,25 @@ struct PlanterFixture {
         guidance.SetXte(xteCm, 4);
     }
 
+    // As main.cpp's loop().
+    void Pass() {
+        if (!calibration->Update()) {
+            cab->Update();
+        }
+    }
+
     // Loop passes of 10 ms, with or without a receiver.
     void Run(unsigned long ms) {
         for (unsigned long t = 0; t < ms; t += 10) {
             millisValue(millis() + 10);
-            cab->Update();
+            Pass();
         }
     }
     void RunWithGps(unsigned long ms, int xteCm) {
         for (unsigned long t = 0; t < ms; t += 10) {
             millisValue(millis() + 10);
             Gps(xteCm);
-            cab->Update();
+            Pass();
         }
     }
 

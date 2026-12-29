@@ -15,12 +15,18 @@ $includes = @(
     '..\MeijWorks Libs\LcdNumber',
     '..\MeijWorks Libs\TritonText',
     '..\MeijWorks Libs\EndShutoff',
+    '..\MeijWorks Libs\EepromStore',
     '..\MeijWorks Libs\ButtonPair'
 )
 $sources = @(
     'lib\PootmachinebesturingCore\src\implement\ImplementPlanter.cpp',
     'lib\PootmachinebesturingCore\src\implement\SteeringLaw.cpp',
-    'lib\PootmachinebesturingCore\src\cab\CabInterface.cpp'
+    'lib\PootmachinebesturingCore\src\cab\CabInterface.cpp',
+    'lib\PootmachinebesturingCore\src\cab\CalibrationPlanter.cpp',
+    'lib\PootmachinebesturingCore\src\config\SettingsTable.cpp',
+    'lib\PootmachinebesturingCore\src\config\PlanterStorage.cpp',
+    'lib\PootmachinebesturingCore\src\config\SettingsSession.cpp',
+    'lib\PootmachinebesturingCore\src\console\SettingsConsole.cpp'
 )
 $defines = @('TEENSY40')
 
