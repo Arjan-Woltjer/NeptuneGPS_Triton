@@ -212,14 +212,9 @@ test(NmeaParser, rejects_unknown_header) {
 }
 
 // ---------------------------------------------------------------------------
-// TrimbleParser -- ROXTE inner sentences; binary packet framing stripped by
-// SerialGuidanceChannel
+// TrimbleParser -- the text of a ROXTE packet, already taken out of its frame
+// (see the trimble_* tests in test_SerialGuidanceChannel.cpp)
 // ---------------------------------------------------------------------------
-
-test(TrimbleParser, uses_parity_as_checksum) {
-    TrimbleParser p;
-    assertTrue(p.useParityAsChecksum());
-}
 
 test(TrimbleParser, claims_only_roxte) {
     TrimbleParser p;
@@ -228,7 +223,7 @@ test(TrimbleParser, claims_only_roxte) {
     assertFalse(p.claimsSentenceType("0CFFFF2A"));
 }
 
-// ROXTE,0.050 -- xte = 5 cm
+// ROXTE: 0.050 -- xte = 5 cm
 test(TrimbleParser, xte_positive) {
     GuidanceSource state;
     TrimbleParser p;
@@ -238,7 +233,7 @@ test(TrimbleParser, xte_positive) {
     assertEqual(state.GetXte(), 5);
 }
 
-// ROXTE,-0.120 -- xte = -12 cm
+// ROXTE: -0.120 -- xte = -12 cm
 test(TrimbleParser, xte_negative) {
     GuidanceSource state;
     TrimbleParser p;
@@ -248,7 +243,7 @@ test(TrimbleParser, xte_negative) {
     assertEqual(state.GetXte(), -12);
 }
 
-// ROXTE,0.000 -- xte = 0 cm
+// ROXTE: 0.000 -- xte = 0 cm
 test(TrimbleParser, xte_zero) {
     GuidanceSource state;
     TrimbleParser p;
@@ -258,7 +253,7 @@ test(TrimbleParser, xte_zero) {
     assertEqual(state.GetXte(), 0);
 }
 
-// ROXTE, with a blank XTE field: nothing to report, not a genuine 0 cm. The
+// ROXTE with a blank XTE field: nothing to report, not a genuine 0 cm. The
 // source keeps its last XTE and timestamp, so a lost XTE stays visible to the
 // guidance-timeout check instead of reading as "exactly on the line".
 test(TrimbleParser, blank_xte_is_not_committed) {

@@ -19,6 +19,8 @@
   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include <AUnit.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "SerialGuidanceChannel.hpp"
@@ -66,11 +68,45 @@ const char* kGga = "$GPGGA,151503.00,5326.480207,N,00645.193203,E,2,09,1.0,44.05
 const char* kVtg = "$GPVTG,213.4,T,,M,002.91,N,005.39,K*61\r\n";
 const char* kCanPos = "$0CFEF31C,00072A9C80652680*52\r\n";
 
-// 0xBF '@' ROXTE,0.050 <hi> <lo> 0x10 0x03 -- the outer Trimble frame carries
-// a 16-bit sum of every byte from '@' through the last data character
-// ('@' + "ROXTE," + "0.050" = 753 = 2 * 256 + 241) in place of an NMEA '*XX'.
-const uint8_t kTrimbleGood[] = { 191, '@', 'R', 'O', 'X', 'T', 'E', ',', '0', '.', '0', '5', '0', 2, 241, 16, 3 };
-const uint8_t kTrimbleBad[]  = { 191, '@', 'R', 'O', 'X', 'T', 'E', ',', '0', '.', '0', '5', '0', 2, 240, 16, 3 };
+// Cross-track error packets as a Trimble display sent them (recorded 2026-04-23,
+// tractor standing 1.02 m beside its line). TrimbleFrame.hpp has the format.
+// The text is 13 characters long, so the length byte is 16 -- the DLE value,
+// sent twice -- and the checksum's high byte is 3, the ETX value.
+const uint8_t kTrimbleRecorded[] = { 0x10, 0xBF, '@', 0x14, 0x00, 'R', 'O', 'X', 'T', 'E', ':', ' ', '1', '.', '0', '1', '8', '8',
+                                     0x10, 0x10, 0x03, 0x80, 0x10, 0x03 };
+
+// A Trimble display packet with this text, framed as the display frames it.
+struct TrimblePacket {
+    uint8_t bytes[80];
+    size_t  len = 0;
+    uint8_t checksumLow = 0;
+
+    explicit TrimblePacket(const char* text, int lengthError = 0, int checksumError = 0) {
+        bytes[len++] = 0x10;
+        bytes[len++] = 0xBF;
+        Data('@');
+        Data(0x14);
+        Data(0x00);
+        while (*text) Data(uint8_t(*text++));
+        Data(uint8_t(count + lengthError));
+        const uint16_t checksum = uint16_t(sum + checksumError);
+        checksumLow = uint8_t(checksum & 0xFF);
+        Data(uint8_t(checksum >> 8));
+        Data(checksumLow);
+        bytes[len++] = 0x10;
+        bytes[len++] = 0x03;
+    }
+
+private:
+    uint8_t  count = 0;
+    uint16_t sum = 0;
+    void Data(uint8_t c) {
+        bytes[len++] = c;
+        if (c == 0x10) bytes[len++] = c;
+        count++;
+        sum = uint16_t(sum + c);
+    }
+};
 
 }  // namespace
 
@@ -175,25 +211,154 @@ test(SerialGuidanceChannel, can_over_serial_position) {
     assertTrue(near(g.GetLongitude(), 5.0f, 1e-5f));
 }
 
-test(SerialGuidanceChannel, trimble_frame_commits_once_outer_checksum_passes) {
+test(SerialGuidanceChannel, trimble_recorded_packet_is_read) {
     FakeGpsSerial serial;
     GuidanceSource g;
     SerialGuidanceChannel ch(nullptr, &serial, &g);
 
-    serial.Feed(kTrimbleGood, sizeof(kTrimbleGood));
+    serial.Feed(kTrimbleRecorded, sizeof(kTrimbleRecorded));
     assertTrue(ch.Update());
-    assertEqual(g.GetXte(), 5);
+    assertEqual(g.GetXte(), 101);
 }
 
-test(SerialGuidanceChannel, trimble_frame_with_bad_outer_checksum_is_not_committed) {
+// The packet builder these tests use makes the recorded packet byte for byte.
+test(SerialGuidanceChannel, trimble_test_packets_match_the_recording) {
+    TrimblePacket packet("ROXTE: 1.0188");
+    assertEqual(packet.len, sizeof(kTrimbleRecorded));
+    assertEqual(memcmp(packet.bytes, kTrimbleRecorded, packet.len), 0);
+}
+
+// Values within 10 m of the line, in one to eleven digits (the display uses
+// five): whatever the length and checksum bytes come out as, the packet has to
+// be read. The low checksum byte also gets every value that means something
+// else to the reader: a marker, a separator or a byte it skips.
+test(SerialGuidanceChannel, trimble_every_xte_near_the_line_is_read) {
+    bool lowByteSeen[256] = {};
+    int  lost = 0, wrong = 0;
+    for (long i = -100000 * 8; i <= 100000 * 8; i += 37) {
+        const int digits = 1 + int((i + 100000 * 8) % 11);
+        char      text[32];
+        snprintf(text, sizeof(text), "ROXTE: %.*g", digits, double(i) * 0.0000125);
+        TrimblePacket packet(text);
+        lowByteSeen[packet.checksumLow] = true;
+
+        FakeGpsSerial serial;
+        GuidanceSource g;
+        SerialGuidanceChannel ch(nullptr, &serial, &g);
+        serial.Feed(packet.bytes, packet.len);
+        if (!ch.Update()) lost++;
+        if (g.GetXte() != int(atof(text + 7) * 100)) wrong++;   // whole centimetres
+    }
+    assertEqual(lost, 0);
+    assertEqual(wrong, 0);
+    const uint8_t specials[] = { 0x00, 0x03, 0x0A, 0x0D, 0x10, 0x14, 0x24, 0x2A, 0x2C, 0x3A, 0x40, 0xBF };
+    for (uint8_t special : specials) {
+        assertTrue(lowByteSeen[special]);
+    }
+}
+
+test(SerialGuidanceChannel, trimble_packet_split_across_updates) {
+    TrimblePacket packet("ROXTE: -0.0512");
+    for (size_t cut = 1; cut < packet.len; cut++) {
+        FakeGpsSerial serial;
+        GuidanceSource g;
+        SerialGuidanceChannel ch(nullptr, &serial, &g);
+        serial.Feed(packet.bytes, cut);
+        assertFalse(ch.Update());
+        serial.Feed(packet.bytes + cut, packet.len - cut);
+        assertTrue(ch.Update());
+        assertEqual(g.GetXte(), -5);
+    }
+}
+
+test(SerialGuidanceChannel, trimble_packet_with_bad_checksum_or_length_is_not_committed) {
+    const TrimblePacket bad[] = {
+        TrimblePacket("ROXTE: 0.0512", 0, 1),     // checksum one too high
+        TrimblePacket("ROXTE: 0.0512", 0, 256),   // only its high byte wrong
+        TrimblePacket("ROXTE: 0.0512", 1, 0),     // length one too high
+    };
+    for (const TrimblePacket& packet : bad) {
+        FakeGpsSerial serial;
+        GuidanceSource g;
+        SerialGuidanceChannel ch(nullptr, &serial, &g);
+        g.SetXte(-99);
+        serial.Feed(packet.bytes, packet.len);
+        assertFalse(ch.Update());
+        assertEqual(g.GetXte(), -99);
+    }
+}
+
+// The display sends more than the XTE, in the same packets.
+test(SerialGuidanceChannel, trimble_other_packets_leave_the_xte_alone) {
+    FakeGpsSerial serial;
+    GuidanceSource g;
+    SerialGuidanceChannel ch(nullptr, &serial, &g);
+    g.SetXte(-99);
+
+    const char* const others[] = { "ROATE: 395.4", "ROSwathOffset: -1", "ROMeasSteeringAngleScaled: 24.988",
+                                   "pfq: 5", "ROXTEX: 0.5", "ROXTE", "" };
+    for (const char* text : others) {
+        TrimblePacket packet(text);
+        serial.Feed(packet.bytes, packet.len);
+    }
+    assertFalse(ch.Update());
+    assertEqual(g.GetXte(), -99);
+}
+
+// Nothing to report is not 0 cm: the old XTE has to grow stale.
+test(SerialGuidanceChannel, trimble_packet_with_blank_xte_keeps_the_timestamp) {
+    FakeGpsSerial serial;
+    GuidanceSource g;
+    SerialGuidanceChannel ch(nullptr, &serial, &g);
+    millisValue(1000);
+    g.SetXte(25);
+
+    millisValue(3000);
+    TrimblePacket packet("ROXTE: ");
+    serial.Feed(packet.bytes, packet.len);
+    ch.Update();
+    assertEqual(g.GetXte(), 25);
+    assertEqual(g.GetXteTimestamp(), (unsigned long)1000);
+}
+
+// A packet that lost bytes on the way costs itself, not the one after it.
+test(SerialGuidanceChannel, trimble_packet_after_a_cut_one_is_read) {
+    TrimblePacket cut("ROXTE: 0.9");
+    TrimblePacket good("ROXTE: 0.0512");
+    for (size_t n = 1; n < cut.len; n++) {
+        if (n == 1 || cut.bytes[n - 1] == 0x10) continue;   // cut behind a DLE: the next byte belongs to it
+        FakeGpsSerial serial;
+        GuidanceSource g;
+        SerialGuidanceChannel ch(nullptr, &serial, &g);
+        serial.Feed(cut.bytes, n);
+        serial.Feed(good.bytes, good.len);
+        assertTrue(ch.Update());
+        assertEqual(g.GetXte(), 5);
+    }
+}
+
+// The same display wraps its NMEA sentences in packets of their own
+// (0x1A 0x01 <length>), so both kinds arrive through each other.
+test(SerialGuidanceChannel, nmea_inside_trimble_packets_is_read) {
     FakeGpsSerial serial;
     GuidanceSource g;
     SerialGuidanceChannel ch(nullptr, &serial, &g);
 
-    g.SetXte(-99);
-    serial.Feed(kTrimbleBad, sizeof(kTrimbleBad));
-    assertFalse(ch.Update());
-    assertEqual(g.GetXte(), -99);
+    const uint8_t open[]  = { 0x10, 0xBF, 0x1A, 0x01, 0x28 };
+    const uint8_t close[] = { ']', 0x0D, 0x58, 0x10, 0x03 };
+    TrimblePacket xte("ROXTE: 0.0512");
+    serial.Feed(xte.bytes, xte.len);
+    serial.Feed(open, sizeof(open));
+    serial.Feed(kVtg);
+    serial.Feed(close, sizeof(close));
+    assertTrue(ch.Update());
+    assertEqual(g.GetXte(), 5);
+    assertTrue(near(g.GetSpeed(), 2.91f));
+
+    xte = TrimblePacket("ROXTE: -0.0512");
+    serial.Feed(xte.bytes, xte.len);
+    assertTrue(ch.Update());
+    assertEqual(g.GetXte(), -5);
 }
 
 test(SerialGuidanceChannel, unknown_sentence_is_ignored) {
@@ -257,11 +422,11 @@ test(SerialGuidanceChannel, sentence_tap_shows_trimble_frame_as_printable_remain
     GuidanceSource g;
     SerialGuidanceChannel ch(nullptr, &serial, &g);
 
-    serial.Feed(kTrimbleGood, sizeof(kTrimbleGood));
+    serial.Feed(kTrimbleRecorded, sizeof(kTrimbleRecorded));
     serial.Feed("\r\n");
     ch.Update();
     assertEqual(ch.GetSentenceSeq(), (uint32_t)1);
-    assertEqual(ch.GetLastSentence(), "@ROXTE,0.050");
+    assertEqual(ch.GetLastSentence(), "@ROXTE: 1.0188");
 }
 
 test(SerialGuidanceChannel, sentence_tap_caps_at_nmea_maximum) {
@@ -325,6 +490,23 @@ test(SerialGuidanceChannel, apply_baudrate_reopens_port_and_drops_partial_senten
     assertEqual(ch.GetLastSentence(), "$GPVTG,213.4,T,,M,002.91,N,005.39,K*61");
 }
 
+test(SerialGuidanceChannel, apply_baudrate_drops_partial_trimble_packet) {
+    FakeGpsSerial serial;
+    GuidanceSource g;
+    SerialGuidanceChannel ch(nullptr, &serial, &g);
+
+    TrimblePacket packet("ROXTE: 0.0512");
+    serial.Feed(packet.bytes, 10);
+    ch.Update();
+    ch.ApplyBaudrate(9600);
+    serial.Feed(packet.bytes + 10, packet.len - 10);   // the rest alone is nothing
+    assertFalse(ch.Update());
+
+    serial.Feed(packet.bytes, packet.len);
+    assertTrue(ch.Update());
+    assertEqual(g.GetXte(), 5);
+}
+
 test(SerialGuidanceChannel, apply_baudrate_rejects_zero_and_negative) {
     FakeGpsSerial serial;
     GuidanceSource g;
@@ -351,10 +533,7 @@ test(SerialGuidanceChannel, apply_baudrate_rejects_zero_and_negative) {
 // on through a real antenna pull, duty climbing, while the console showed
 // ANTENNA OPEN arriving on schedule.
 //
-// Trimble frames still bitbucket the space: TrimbleParser uses this same
-// parity as its own checksum (useParityAsChecksum()), and that decode is
-// already proven on the rig -- see the trimble_frame_* tests above, which
-// pin the behaviour this fix deliberately leaves alone.
+// Trimble packets have a reader of their own, see the trimble_* tests above.
 
 test(SerialGuidanceChannel, gptxt_antenna_open_survives_the_space_in_its_text) {
     FakeGpsSerial serial;

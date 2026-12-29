@@ -9,7 +9,7 @@ Three formats, the three the firmware's SerialGuidanceChannel parses:
            course/speed/altitude, 0CFFFF2A cross-track error
   nmea     $GPGGA, $GPVTG and $GPXTE. --cnh-xte sends $GPXTE the way the CNH XTE converter
            (MeijWorks Programs/CAN_v3_2_CNH_XTE) does instead of a standard receiver
-  trimble  $GPGGA and $GPVTG, plus the cross-track error as a Trimble @ROXTE frame
+  trimble  $GPGGA and $GPVTG, plus the cross-track error as a Trimble display's ROXTE packet
 
     py feed_guidance.py --mode jd                      # first FTDI adapter, 115200 baud, 1 Hz
     py feed_guidance.py --mode nmea --port COM6 --baud 38400
@@ -41,8 +41,11 @@ Wire formats, as the firmware decodes them (MeijWorks Libs/VehicleGuidance):
   0CFFFF2A  byte 0 = 0x77 (the XTE message selector), byte 1 high nibble 1 = RTK,
             bytes 3-4 = 32000 - 2 * XTE in cm (little-endian): John Deere's sign is the
             opposite of Triton's (the Ag Leader's), and the firmware negates it (#304)
-  @ROXTE    0xBF '@' "ROXTE,<metres>" <sum hi> <sum lo> 0x10 0x03, where the sum is the 16-bit
-            total of every byte from '@' through the last value character
+  ROXTE     10 BF | 40 14 00 "ROXTE: <metres>" <length> <sum hi> <sum lo> | 10 03, as recorded
+            from a Trimble display on 2026-04-23. The length counts the bytes from 40 to the end
+            of the text, the sum adds up those bytes and the length, and every 10 between the
+            markers is sent twice. The display puts its NMEA sentences in packets as well; this
+            tool sends them bare, which the firmware reads the same way
 """
 import argparse
 import math
@@ -59,10 +62,6 @@ except ImportError:  # --selftest runs without it
     list_ports = None
 
 FTDI_VID = 0x0403
-
-# Bytes SerialGuidanceChannel treats as framing or control rather than data. A Trimble
-# checksum byte equal to one of these would break the frame on the receiving end.
-TRIMBLE_UNSAFE = {0, 10, 13, 20, 32, 36, 42, 44, 58, 64, 191}
 
 
 # ---------------------------------------------------------------------------
@@ -148,27 +147,17 @@ def gpxte_cnh(xte_m: float) -> bytes:
     return nmea_sentence(f"GPXTE,A,A,{sign}{cm // 100}.{cm % 100:02d},{side},M")
 
 
-def trimble_roxte_text(text: str) -> bytes:
-    payload = f"@ROXTE,{text}".encode("ascii")
-    total = sum(payload) & 0xFFFF
-    return bytes([0xBF]) + payload + bytes([total >> 8, total & 0xFF, 0x10, 0x03])
+def trimble_packet(text: str) -> bytes:
+    """One text packet of a Trimble display."""
+    data = b"\x40\x14\x00" + text.encode("ascii")
+    data += bytes([len(data)])
+    data += struct.pack(">H", sum(data) & 0xFFFF)
+    return b"\x10\xBF" + data.replace(b"\x10", b"\x10\x10") + b"\x10\x03"
 
 
 def trimble_roxte(xte_m: float) -> bytes:
-    """@ROXTE with three decimals.
-
-    The firmware drops the last value character before parsing (it reads "0.050" as "0.05"),
-    so the millimetre digit is free: when the checksum would land on a byte the receiver
-    treats as framing, the next millimetre value that keeps the centimetres is used instead.
-    """
-    base = f"{xte_m:.3f}"
-    for mm in range(10):
-        text = base[:-1] + str(mm) if mm else base
-        frame = trimble_roxte_text(text)
-        hi, lo = frame[-4], frame[-3]
-        if hi not in TRIMBLE_UNSAFE and lo not in TRIMBLE_UNSAFE:
-            return frame
-    return trimble_roxte_text(base)        # practically unreachable
+    """The cross-track error in five digits, as the display sends it."""
+    return trimble_packet(f"ROXTE: {xte_m:.5g}")
 
 
 def printable(frame: bytes) -> str:
@@ -181,7 +170,7 @@ def printable(frame: bytes) -> str:
 
 def selftest() -> int:
     """Re-encode the firmware test fixtures (known_good_sentences.txt and
-    test_SerialGuidanceChannel.cpp's Trimble frame) and compare byte for byte."""
+    test_SerialGuidanceChannel.cpp's Trimble packet) and compare byte for byte."""
     checks = [
         # Re-encoded from the values in a real receiver log, compared byte for byte.
         ("GGA, receiver log", gpgga("151503.00", 53 + 26.480207 / 60, 6 + 45.193203 / 60, 2, 9, 44.05),
@@ -193,8 +182,11 @@ def selftest() -> int:
         ("XTE -, receiver log", gpxte(-0.008822), b"$GPXTE,A,A,-0.008822,R,N*5D\r\n"),
         ("XTE -, receiver log", gpxte(-0.036539), b"$GPXTE,A,A,-0.036539,R,N*57\r\n"),
         ("JD position 52.0 N 5.0 E", jd_position(52.0, 5.0), b"$0CFEF31C,00072A9C80652680*52\r\n"),
-        ("Trimble ROXTE 0.050", trimble_roxte_text("0.050"),
-         bytes([191]) + b"@ROXTE,0.050" + bytes([2, 241, 16, 3])),
+        # Recorded from a Trimble display.
+        ("Trimble ROXTE 1.0188", trimble_roxte(1.0188),
+         bytes.fromhex("10 BF 40 14 00") + b"ROXTE: 1.0188" + bytes.fromhex("10 10 03 80 10 03")),
+        ("Trimble ROATE 395.4", trimble_packet("ROATE: 395.4"),
+         bytes.fromhex("10 BF 40 14 00") + b"ROATE: 395.4" + bytes.fromhex("0F 03 3B 10 03")),
     ]
     ok = True
     for name, got, want in checks:
@@ -223,12 +215,6 @@ def selftest() -> int:
         good = got.startswith(want)
         ok &= good
         print(f"{'ok  ' if good else 'FAIL'} CNH-converter XTE {xte:+.2f} m: {got.rstrip()}")
-    for xte in (0.05, -0.12, 0.333, -1.5):
-        frame = trimble_roxte(xte)
-        hi, lo = frame[-4], frame[-3]
-        good = hi not in TRIMBLE_UNSAFE and lo not in TRIMBLE_UNSAFE
-        ok &= good
-        print(f"{'ok  ' if good else 'FAIL'} Trimble {xte:+.3f} m: {printable(frame)}")
     print("selftest", "PASSED" if ok else "FAILED")
     return 0 if ok else 1
 
