@@ -5,10 +5,10 @@ Steers a potato planter along the guidance line with its drawbar
 successor of [Pootmachinebesturing](../Pootmachinebesturing), which stays as it is,
 and uses the control law of the 2023 firmware.
 
-**State:** first step. Steering, safety checks, valves, cab buttons and LCD work in the
-native tests; nothing has run on hardware. The calibration wizard and the storage of
-settings are not in yet. Until they are, the drawbar position counts as not
-calibrated and the control does not go to Auto (`C!` on the LCD). Manual works.
+**State:** steering, safety checks, valves, cab buttons, calibration and stored settings
+work in the native tests; nothing has run on hardware. There is no work screen on the VT
+yet. A new box must be calibrated first: until then the control does not go to Auto (`C!`
+on the LCD) and only Manual works.
 
 ## Boards
 
@@ -23,8 +23,8 @@ The UART reads NMEA and a Trimble display's own cross-track message. When both t
 UART and the bus give a cross-track error the UART is used; the choice only changes in
 Manual.
 
-The `_isobus` builds open the UART at 38400 baud and do not look for another rate; the
-other two find it at start-up. The rate becomes a setting with the calibration.
+The `_isobus` builds open the UART at the rate in the settings (38400 baud) and do not look
+for another one; the other two find the rate at start-up and store it.
 
 ## How it steers
 
@@ -49,7 +49,7 @@ What differs from the 2023 code, on purpose:
 | an error of any size counted | an error above 50 cm counts as 50, and `D` does not grow while the position is at its limit |
 | no check on the position sensor | `P!`, see below |
 | did not ask for RTK | Auto needs RTK fixed |
-| offset only in the calibration menu | the keys change it in Auto, 1 cm at a time |
+| offset only in the calibration menu | the keys change it in Auto too, 1 cm at a time; it is stored after 5 s |
 
 ## Modes
 
@@ -71,6 +71,52 @@ position sensor this also ends every key press after 20 s.
 Stop is left only through Manual: switch off and no key pressed for half a second, and
 no stop message for 3 s. It needs an `_isobus` build; the other two do not listen to the
 tractor's stop button.
+
+## Calibration
+
+Hold both keys for a second, in Manual or Hold. In Auto this does nothing: switch off
+first. On every screen `+` changes the item and `-` goes on to the next. While changing,
+`+` and `-` set the value and both keys together finish it.
+
+| Screen | Range | Default | Console key |
+|---|---|---|---|
+| Dissel calibratie | drive the drawbar to -6 cm (right), 0 and +6 cm (left), measured with a tape; both keys for half a second store each | none | `position` |
+| PID wijzig KP | 0.00-1.00 | 0.50 | `kp` |
+| PID wijzig KI | 0.00-1.00 | 0.50 | `ki` |
+| PID wijzig KD | 0.00-0.10; above 0.04 the control can start to swing | 0.01 | `kd` |
+| Wijzig PWM handmatig | 20-255 | 90 | `pwmman` |
+| Wijzig PWM automaat | 20-255 | 70 | `pwmauto` |
+| Wijzig foutmarge | 1-5 cm | 2 | `margin` |
+| Wijzig max. uitslag | 1-6 cm | 6 | `maxpos` |
+| Wijzig offset | -20 to 20 cm | 0 | `offset` |
+| Snelheid met PWM | on: the bypass sets the speed; off: always full speed | on | `bypass` |
+| Kleppen omwisselen | when `+` moves the drawbar to the right | off | `valveinv` |
+| Pootelement omkeren | shows the state right now: `In het werk` or `Geheven` | off | `workinv` |
+| Wijzig GPS baudrate | 4800-115200 | 38400 | `baud`, 0-7 |
+| Corrigeer RTK ident. | 4, or 2 for a receiver that reports RTK as 2 | 4 | `rtkq` |
+| Calibratie afronden | `+` saves everything, `-` keeps the old settings | | |
+
+Nothing changes before the last screen. The control does not steer while the calibration is
+open, and the tractor's stop button closes it without saving.
+
+The three drawbar readings must all rise or all fall, at least 30 (of 1023) apart. If they
+do not, the LCD says `Meting onbruikbaar` and that screen starts again. `P!`: the sensor is
+loose, nothing can be stored.
+
+## Settings over USB
+
+Any serial terminal at 115200 baud. The commands are the plough's
+([SERIAL_CONSOLE.md](../Ploegbesturing%20Isobus/Documentation/SERIAL_CONSOLE.md)), with the
+keys above: `:help`, `:list`, `:get <key>`, `:set <key> <value>`, `:save`, `:cancel`. To
+copy a box, paste the output of `:list` into the other one and type `:save`.
+
+The console never moves the valves. From the first `:set` until `:save` or `:cancel` the
+control does not steer and the cab keys do nothing. It answers `BUSY` in Auto and while the
+calibration is open on the LCD.
+
+The settings are in bytes 60-89 of the EEPROM, with version byte 4, and the receiver's in
+10 and 11. The addresses are in the memory map of NeptuneGPS Documentation; what an older
+planter firmware stored is not read.
 
 ## Pins, Teensy 4.0
 

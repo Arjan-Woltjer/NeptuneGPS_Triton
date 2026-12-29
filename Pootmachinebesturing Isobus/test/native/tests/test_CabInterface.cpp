@@ -23,6 +23,7 @@
 #include <string.h>
 
 #include "PlanterFixture.hpp"
+#include "config/PlanterStorage.hpp"
 
 using namespace triton;
 
@@ -301,4 +302,39 @@ test(CabInterface, stop_aSwitchThatBouncesDoesNotEndIt) {
     f.RunWithGps(1000, 5);
     assertTrue(f.ModeIs(ControlMode::Stop));
     assertTrue(f.Closed());
+}
+
+test(CabInterface, auto_theOffsetIsStoredOnceItStands) {
+    PlanterFixture f;
+    PlanterStorage::Save(f.settings);
+    f.Switch(true);
+    f.RunWithGps(200, 0);
+    EEPROM.changes = 0;
+    f.Plus(true);
+    f.RunWithGps(2200, 0);
+    f.Plus(false);
+    const int offset = f.settings.offsetCm;
+    assertEqual(offset, 5);
+    f.RunWithGps(4000, 0);
+    assertEqual(EEPROM.changes, 0);
+    f.RunWithGps(1500, 0);
+    assertEqual(EEPROM.changes, 1);
+    PlanterSettings loaded;
+    PlanterStorage::Load(loaded);
+    assertEqual(static_cast<int>(loaded.offsetCm), offset);
+    const int writes = EEPROM.writes;
+    f.RunWithGps(20000, 0);
+    assertEqual(EEPROM.writes, writes);
+}
+
+test(CabInterface, theRtkQualityOfTheSettingsCounts) {
+    PlanterFixture f;
+    f.settings.rtkQuality = 2;
+    f.Switch(true);
+    f.RunWithGps(200, 0);
+    assertTrue(f.HoldIs(HoldReason::Quality));
+    f.Gps(0);
+    f.guidance.SetQuality(2);
+    f.Run(10);
+    assertTrue(f.ModeIs(ControlMode::Auto));
 }

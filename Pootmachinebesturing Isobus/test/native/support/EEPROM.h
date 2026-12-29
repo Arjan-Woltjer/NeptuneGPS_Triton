@@ -25,18 +25,34 @@ class EEPROMClass {
 
     void write(int address, uint8_t value) {
         if (address < 0 || address >= EEPROM_FAKE_SIZE) return;
+        writes++;
+        if (writesLeft == 0) return;
+        if (writesLeft > 0) writesLeft--;
+        if (data[address] != value) changes++;
         data[address] = value;
     }
+
+    // The power fails after this many writes; -1: it does not.
+    void powerFailsAfter(int writes) { writesLeft = writes; }
+    // Bytes that got another value: what wears the memory.
+    int changes = 0;
+    int writes = 0;     // every write, also of the same value
 
     // Test-control helpers, matching the *Value()/*Reset() convention used
     // by digitalReadValue()/analogReadValue()/millisValue() in Arduino.h.
     void eepromValue(int address, uint8_t value) { write(address, value); }
 
     // Fills every byte with 0xFF, as an erased EEPROM reads.
-    void eepromReset() { memset(data, 0xFF, sizeof(data)); }
+    void eepromReset() {
+        memset(data, 0xFF, sizeof(data));
+        writesLeft = -1;
+        changes = 0;
+        writes = 0;
+    }
 
   private:
     uint8_t data[EEPROM_FAKE_SIZE];
+    int     writesLeft = -1;
 };
 
 // C++17 inline variable -- one definition across every translation unit that

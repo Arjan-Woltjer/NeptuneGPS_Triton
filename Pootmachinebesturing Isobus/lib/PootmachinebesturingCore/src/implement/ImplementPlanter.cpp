@@ -31,7 +31,7 @@ ImplementPlanter::ImplementPlanter(GuidanceSource* guidance, PlanterSettings* se
     pinMode(POSITION_SENS_PIN_3, INPUT);
 
     const int reading = analogRead(POSITION_SENS_PIN_3);
-    sensorOk = reading > kReadingMin && reading < kReadingMax;
+    sensorOk = isPosition(reading);
     filteredReading = reading;
     lastSampleMs = millis();
     lastBadReadingMs = lastSampleMs;
@@ -133,13 +133,9 @@ void ImplementPlanter::Stop() {
     PlanterValves::Close();
 }
 
-bool ImplementPlanter::InWork() const {
-    return (digitalRead(PLANTINGELEMENT_PIN_3) != 0) != settings->invertPlantingElement;
-}
-
 void ImplementPlanter::readSensor() {
     const int reading = analogRead(POSITION_SENS_PIN_3);
-    if (reading <= kReadingMin || reading >= kReadingMax) {
+    if (!isPosition(reading)) {
         // Not a position: the last good one stands.
         sensorOk = false;
         lastBadReadingMs = millis();

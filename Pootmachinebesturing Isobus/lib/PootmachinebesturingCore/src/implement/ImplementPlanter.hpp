@@ -52,7 +52,9 @@ public:
     void Stop();
 
     // The planting element is down.
-    bool InWork() const;
+    bool InWork() const       { return ElementInput() != settings->invertPlantingElement; }
+    // Its sensor's input as it is.
+    bool ElementInput() const { return digitalRead(PLANTINGELEMENT_PIN_3) != 0; }
 
     // The position sensor has read something a connected sensor can give for
     // the last kSensorBackMs. One reading at the very end is enough to say no:
@@ -62,14 +64,15 @@ public:
     // The valve is closed because the drawbar no longer moves: end stop.
     bool AtEndStop() const { return atEndStop; }
 
+    // The position sensor, 0-1023, for the calibration.
+    int GetSensorReading() const { return toInt(filteredReading); }
+
     int GetPosition() const { return toInt(position); }
     int GetSetpoint() const { return toInt(setpoint); }
     int GetXte() const      { return guidance->GetXte(); }
 
 private:
     static constexpr unsigned long kSampleMs = 10;
-    static constexpr int kReadingMin = 5;           // of 0-1023
-    static constexpr int kReadingMax = 1018;
     static constexpr unsigned long kSensorBackMs = 500;
 
     // Manual for this long means the row has ended; shorter is a contact that
@@ -77,6 +80,10 @@ private:
     static constexpr unsigned long kRowEndMs = 2000;
 
     static int toInt(float value) { return static_cast<int>(value < 0.0f ? value - 0.5f : value + 0.5f); }
+
+    static bool isPosition(int reading) {
+        return reading >= PlanterSettings::kLowestReading && reading <= PlanterSettings::kHighestReading;
+    }
 
     void readSensor();
     void measurePosition();

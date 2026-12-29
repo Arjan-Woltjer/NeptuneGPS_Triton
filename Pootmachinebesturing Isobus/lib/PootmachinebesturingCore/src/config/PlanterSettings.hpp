@@ -1,5 +1,5 @@
 /*
-  PlanterSettings - what the operator can set on the planter control
+  PlanterSettings - the planter control's settings
   Copyright (C) 2011-2026 J.A. Woltjer.
   All rights reserved.
 
@@ -24,17 +24,35 @@ namespace triton
 {
 
 // Every value the steering reads that is not measured. The defaults are the
-// 2023 firmware's, except where a line says otherwise. Storing them and
-// changing them in the cab come with the calibration wizard; until then
-// positionCalibrated stays false and the control does not go to Auto.
+// 2023 firmware's, except where a line says otherwise. They are changed
+// through a SettingsSession (cab wizard, serial console) and stored by
+// PlanterStorage; SettingsTable.hpp has the range of each.
 struct PlanterSettings {
     // The drawbar's position sensor: its reading with the drawbar at
     // -kCalibrationCm (right), 0 (middle) and +kCalibrationCm (left). It may
-    // rise or fall towards the left.
+    // rise or fall towards the left. Auto needs these measured.
     static constexpr int16_t kCalibrationCm = 6;
-    static constexpr int16_t kPositionPoints[3] = { -kCalibrationCm, 0, kCalibrationCm };
-    int16_t positionReadings[3] = { 201, 428, 687 };
+    static constexpr uint8_t kPointCount = 3;
+    static constexpr int16_t kPositionPoints[kPointCount] = { -kCalibrationCm, 0, kCalibrationCm };
+    int16_t positionReadings[kPointCount] = { 201, 428, 687 };
     bool    positionCalibrated = false;
+
+    // Readings Auto can steer on: three that a connected sensor gives, all
+    // rising or all falling, with enough between them. Less than this is a
+    // point stored without moving the drawbar, or a sensor that slips.
+    static constexpr int16_t kLowestReading = 6;        // of 0-1023; beyond is a loose or shorted wire
+    static constexpr int16_t kHighestReading = 1017;
+    static constexpr int16_t kSmallestSpan = 30;        // 5 per cm
+    static bool IsUsable(const int16_t* readings) {
+        for (uint8_t i = 0; i < kPointCount; i++) {
+            if (readings[i] < kLowestReading || readings[i] > kHighestReading) {
+                return false;
+            }
+        }
+        const int right = readings[1] - readings[0];
+        const int left = readings[2] - readings[1];
+        return (right >= kSmallestSpan && left >= kSmallestSpan) || (right <= -kSmallestSpan && left <= -kSmallestSpan);
+    }
 
     // The steering law's gains, in hundredths (SteeringLaw.hpp).
     uint8_t kp = 50;
@@ -70,6 +88,9 @@ struct PlanterSettings {
     // The receiver's rate, as an index into InterfaceGuidance's table
     // (5 = 38400).
     uint8_t gpsBaudIndex = 5;
+    // The GGA fix quality that counts as RTK: 4, or 2 for receivers that
+    // report their RTK as 2 (Autofarm A5).
+    uint8_t rtkQuality = 4;
 };
 
 }  // namespace triton

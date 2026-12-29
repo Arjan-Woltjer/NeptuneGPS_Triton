@@ -22,19 +22,12 @@ namespace triton
 {
 
 namespace {
-constexpr byte kRateMultipliers[InterfaceGuidance::kRateCount] = { 1, 2, 3, 4, 6, 8, 12, 24 };
-constexpr long kBaudBase = 4800;
-
 // A sentence counts as present while its fix is younger than this. Matches
 // InterfaceGps, and the 2 s InterfacePlough uses for its own staleness gate.
 constexpr unsigned long kFreshMs   = 2000;
 constexpr unsigned long kMinWaitMs = 2000;   // give every rate at least this long
 constexpr unsigned long kMaxWaitMs = 10000;  // and no more than this, sentences or not
 }  // namespace
-
-long InterfaceGuidance::BaudFromIndex(byte index) {
-    return kBaudBase * long(kRateMultipliers[index % kRateCount]);
-}
 
 InterfaceGuidance::InterfaceGuidance(InterfaceI2CLCD* lcd, SerialGuidanceChannel* channel, GuidanceSource* guidance)
     : lcd(lcd), channel(channel), guidance(guidance) {

@@ -14,7 +14,10 @@ class InterfaceI2CLCD {
 
     void WriteBuffer(const char* line, uint8_t lineNo) {
         if (lineNo >= 4) return;
-        for (uint8_t i = 0; i < 20 && line[i] != '\0'; i++) rows[lineNo][i] = line[i];
+        // As the real class: a line that is too short ends the row there.
+        uint8_t i = 0;
+        for (; i < 20 && line[i] != '\0'; i++) rows[lineNo][i] = line[i];
+        rows[lineNo][i] = '\0';
     }
     void WriteBuffer(char c, uint8_t lineNo, uint8_t colNo) {
         if (lineNo < 4 && colNo < 20) rows[lineNo][colNo] = c;

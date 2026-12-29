@@ -22,11 +22,54 @@
 
 #include "TritonText.hpp"
 
-// Every line is exactly 20 characters, the LCD's width.
+// Every line is exactly 20 characters, the LCD's width, unless a comment says
+// otherwise.
 #if defined NEDERLANDS
 #define L_DEVICE        " Pootm.best. v 2.00 "
 #define L_OFFSET        "Offset:             "
+// The calibration; the texts every project uses are in TritonText.hpp.
+#define L_CAL_POS       "Dissel calibratie   "
+#define L_CAL_POS_AD    "Dissel naar     cm  "
+#define L_CAL_POS_BAD   "Meting onbruikbaar  "
+#define L_CAL_POS_BAD_2 "Opnieuw beginnen    "
+#define L_CAL_MARGIN    "Wijzig foutmarge    "
+#define L_CAL_MARGIN_AD "Foutmarge:        cm"
+#define L_CAL_MAXPOS    "Wijzig max. uitslag "
+#define L_CAL_MAXPOS_AD "Uitslag:          cm"
+#define L_CAL_OFFSET    "Wijzig offset       "
+#define L_CAL_OFFSET_AD "Offset:           cm"
+#define L_CAL_BYPASS    "Snelheid met PWM    "
+#define L_CAL_SWAP      "Kleppen omwisselen  "
+#define L_CAL_ELEMENT   "Pootelement omkeren "
+#define L_CAL_BAUD      "Wijzig GPS baudrate "
+#define L_CAL_BAUD_AD   "Baudrate:           "
+#define L_CAL_COMPLETE  "Calibratie afronden "
+#define L_CAL_ON_USB    "Calibratie via USB  "
+#define L_CAL_ON_USB_2  "Opslaan of annuleren"
+// The planting element's state, before "aan" or "uit".
+#define L_CAL_IN_WORK   "In het werk     "
+#define L_CAL_LIFTED    "Geheven         "
 #elif defined ENGLISH
 #define L_DEVICE        "Planter control 2.00"
 #define L_OFFSET        "Offset:             "
+#define L_CAL_POS       "Drawbar calibration "
+#define L_CAL_POS_AD    "Drawbar to      cm  "
+#define L_CAL_POS_BAD   "Readings not usable "
+#define L_CAL_POS_BAD_2 "Start again         "
+#define L_CAL_MARGIN    "Adjust margin       "
+#define L_CAL_MARGIN_AD "Margin:           cm"
+#define L_CAL_MAXPOS    "Adjust max. position"
+#define L_CAL_MAXPOS_AD "Max.:             cm"
+#define L_CAL_OFFSET    "Adjust offset       "
+#define L_CAL_OFFSET_AD "Offset:           cm"
+#define L_CAL_BYPASS    "Speed with PWM      "
+#define L_CAL_SWAP      "Swap the valves     "
+#define L_CAL_ELEMENT   "Invert plant. sensor"
+#define L_CAL_BAUD      "Adjust GPS baud rate"
+#define L_CAL_BAUD_AD   "Baud rate:          "
+#define L_CAL_COMPLETE  "Finish calibration  "
+#define L_CAL_ON_USB    "Calibration on USB  "
+#define L_CAL_ON_USB_2  "Save or cancel there"
+#define L_CAL_IN_WORK   "In work         "
+#define L_CAL_LIFTED    "Lifted          "
 #endif
