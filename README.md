@@ -15,13 +15,20 @@ repository is a submodule.
 | `Ploegbesturing Isobus` | Teensy 4.1 | The same controller with an ISOBUS guidance path, selectable at build time. |
 | `Kilverbakbesturing Isobus` | Teensy 4.0 / 4.1 | Leveling bucket (kilverbak) control on the `Ploegbesturing Isobus` layout (#286): ISOBUS through `IsobusImplement` (address claim, guidance over CAN, AISO; the VT follows in #291), or the serial build `Kilverbakbesturing` has. `Kilverbakbesturing` itself stays as it is. |
 | `Spuitcomputer LD` | ESP32 | Haulm sprayer computer: dose calculation and pump PWM. |
+| `Spuitcomputer SP` | Teensy 4.1 | Hose-pump sprayer: dose from the tractor's wheel speed, no GPS. |
+| `Pootmachinebesturing` | Teensy 4.1 | Potato planter offset control, guidance over serial and raw CAN. **Not usable on a machine:** the left/right valve outputs do not switch properly on a Teensy 4.1 (`analogWrite` on pins 20/21, which have no PWM). #339 rebuilds it on ISOBUS. |
+| `Kilverbakbesturing` | Teensy 4.1 | Leveling bucket control, guidance over serial and raw CAN. **Not usable on a machine** until #312 is fixed: the same valve fault. |
+| `Kipperbesturing` | Teensy 4.1 | Trailer steering axle, proportional to the hitch/drawbar angle. |
+| `Rooierbesturing` | Teensy 4.1 | Left/right height of a windrower. |
+| `Motorcontroller` | Seeed XIAO SAMD21 | Stand-alone steering motor board that speaks the Roboteq serial protocol. |
+| `Vlakstelling` | — | One old Arduino sketch (MPU6050 level), kept in `legacy/`. Not a PlatformIO project, not built. |
 | `MeijWorks Libs` | — | Shared libraries (`VehicleGuidance`, `IsobusImplement`, `VehicleSensors`, `InterfaceI2CLCD`, `TritonIo`), consumed via `lib_extra_dirs`. `IsobusImplement` is the machine-independent half of the ISOBUS stack (#287): `IsobusGuidanceChannel` (NAME and address claim, guidance PGNs, AISO), `IsobusVtInterface` (the VT connection, failover, reconnect watchdog, preferred VT, diagnostics), `IsobusDebugMenu` (the serial status menu), `VtFailoverPolicy`, `PreferredVt` and `CanErrorMonitor`. Each machine passes in its own NAME and stop action, implements `VtWorkingSet` for its object pool, working screen, keys and calibration page, and `DebugMenuSections` for its own lines in the debug menu (the plough: `PloughVtWorkingSet`, `PloughDebugMenuSections`). Its tests run in `Ploegbesturing Isobus`' native build. `VehicleGuidance` is the split successor to the former `VehicleGps` (a `GuidanceSource` data model, the `GpsParser` family and `SerialGuidanceChannel`), plus `CanFrameGuidanceChannel` for a directly attached CAN bus, the `IsobusPgnDecode` byte decoders, `InterfaceGuidance`, the LCD baudrate autodetect, and `GuidanceGeometry`'s `DistanceBetween()`), used by every GPS-consuming project: `Ploegbesturing Isobus`, `Ploegbesturing`, `Pootmachinebesturing`, `Kilverbakbesturing` and `Spuitcomputer LD`. The former `VehicleGps` and `InterfaceGps` were removed once nothing used them (#177). |
 
-`Ploegbesturing` and `Ploegbesturing Isobus` currently hold near-identical copies
-of `lib/PloegbesturingCore` — see
-[`docs/security-review-2026-07-31.md`](docs/security-review-2026-07-31.md) for the
-measurement and the plan to merge them. Until that lands, a fix to one belongs in
-both.
+`Ploegbesturing` and `Ploegbesturing Isobus` started from the same code but have
+diverged: `lib/PloegbesturingCore` differs in most files. New work goes into
+`Ploegbesturing Isobus`, which also builds without ISOBUS and for more boards
+(Teensy 4.0, Teensy 3.2, Arduino Micro and the ESP32-S3 Triton01; the list is at the
+top of its `platformio.ini`). When you fix a bug in one, check whether the other has it.
 
 ## Building
 
@@ -43,15 +50,19 @@ builds one combined binary and is run directly — `pio test` ignores
 `test_framework = custom` and never picks up AUnit correctly, so use `pio run`:
 
 ```sh
-pio run -d "Spuitcomputer LD" -e native && "./Spuitcomputer LD/.pio/build/native/program"
-pio run -d "Ploegbesturing"         -e native && "./Ploegbesturing/.pio/build/native/program"
-pio run -d "Ploegbesturing Isobus"  -e native && "./Ploegbesturing Isobus/.pio/build/native/program"
-pio run -d "Pootmachinebesturing"   -e native && "./Pootmachinebesturing/.pio/build/native/program"
-pio run -d "Kilverbakbesturing"     -e native && "./Kilverbakbesturing/.pio/build/native/program"
+pio run -d "Spuitcomputer LD"          -e native && "./Spuitcomputer LD/.pio/build/native/program"
+pio run -d "Spuitcomputer SP"          -e native && "./Spuitcomputer SP/.pio/build/native/program"
+pio run -d "Ploegbesturing"            -e native && "./Ploegbesturing/.pio/build/native/program"
+pio run -d "Ploegbesturing Isobus"     -e native && "./Ploegbesturing Isobus/.pio/build/native/program"
+pio run -d "Pootmachinebesturing"      -e native && "./Pootmachinebesturing/.pio/build/native/program"
+pio run -d "Kilverbakbesturing"        -e native && "./Kilverbakbesturing/.pio/build/native/program"
 pio run -d "Kilverbakbesturing Isobus" -e native && "./Kilverbakbesturing Isobus/.pio/build/native/program"
+pio run -d "Kipperbesturing"           -e native && "./Kipperbesturing/.pio/build/native/program"
+pio run -d "Rooierbesturing"           -e native && "./Rooierbesturing/.pio/build/native/program"
+pio run -d "Motorcontroller"           -e native && "./Motorcontroller/.pio/build/native/program"
 ```
 
-Quote the paths — every project directory name contains a space.
+Quote the paths: several project directory names contain a space.
 
 On Windows without GCC on `PATH`, `test/native/run_tests_msvc.ps1` builds the same
 sources through MSVC instead.
@@ -121,8 +132,5 @@ layout-version bytes, and the blocks whose code has not caught up with it yet.
 Every source file in this repository carries a GNU Lesser General Public License
 v3.0-or-later grant.
 
-**The licence text itself is not yet in this repository.** LGPL-3.0 requires it to
-accompany distribution, so it still needs adding: place the verbatim
-[LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.txt) text in `COPYING.LESSER` and
-the [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.txt) text it references in
-`COPYING`. They must be copied verbatim from gnu.org rather than retyped.
+The licence texts are in [`COPYING.LESSER`](COPYING.LESSER) (LGPL-3.0) and
+[`COPYING`](COPYING) (the GPL-3.0 it refers to).
