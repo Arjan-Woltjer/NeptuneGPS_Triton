@@ -33,7 +33,8 @@ namespace {
 // The three shapes of CheckButtons(), verbatim apart from the pins becoming
 // parameters and millis() becoming `now`: plough/planter/kipper/sprayer
 // (plain), scraper/rooier (joystick in the single-button branches) and
-// Ploegbesturing Isobus (VT soft keys).
+// Ploegbesturing Isobus (VT soft keys). One thing is not verbatim: the lines
+// marked #372 are the fix of a fault all copies had.
 struct LegacyButtons {
     int           buttons = 0;
     bool          button1Flag = false;
@@ -72,6 +73,7 @@ struct LegacyButtons {
         }
         else if (left || joyLeft) {
             if (now - button2Timer >= delay2) {
+                button1Flag = true;   // #372
                 button2Flag = true;
                 buttons = -1;
                 return -1;
@@ -83,12 +85,14 @@ struct LegacyButtons {
             }
         }
         else if (vtWider) {
+            button1Flag = true;   // #372
             button2Flag = true;
             buttons = -1;
             return -1;
         }
         else if (right || joyRight) {
             if (now - button2Timer >= delay2) {
+                button1Flag = true;   // #372
                 button2Flag = true;
                 buttons = 1;
                 return 1;
@@ -100,6 +104,7 @@ struct LegacyButtons {
             }
         }
         else if (vtNarrower) {
+            button1Flag = true;   // #372
             button2Flag = true;
             buttons = 1;
             return 1;
@@ -190,6 +195,26 @@ test(ButtonPair, bothHeldReportsTwoAfterDelay1TimesFour) {
     b.Begin(0);
     assertEqual(b.Check(true, true, 255, 200, 1019), 0);   // 255 * 4 = 1020 ms not yet
     assertEqual(b.Check(true, true, 255, 200, 1020), 2);
+}
+
+// The time for both keys starts when the second one goes down (#372), however
+// long the first was held and whichever input held it.
+test(ButtonPair, oneKeyHeldFirst_doesNotCountForBoth) {
+    enum { kLeft, kRight, kJoystick, kVt, kInputs };
+    for (int first = 0; first < kInputs; first++) {
+        for (int delay2 = 0; delay2 <= 200; delay2 += 200) {
+            ButtonPair b;
+            b.Begin(0);
+            for (unsigned long now = 0; now < 3000; now += 10) {
+                assertNotEqual(b.Check(first == kLeft, first == kRight, 255, delay2, now, first == kJoystick, false,
+                                       false, first == kVt, false), 2);
+            }
+            for (unsigned long now = 3000; now < 4020; now += 10) {
+                assertEqual(b.Check(true, true, 255, delay2, now), 0);
+            }
+            assertEqual(b.Check(true, true, 255, delay2, 4020), 2);
+        }
+    }
 }
 
 test(ButtonPair, physicalButtonBeatsAVtPressInTheSameLoop) {

@@ -111,11 +111,6 @@ void CabInterface::readButtons() {
     const bool plus = digitalRead(RIGHT_BUTTON_3) != 0;
     anyPressed = minus || plus;
     bothPressed = minus && plus;
-    if (!bothPressed) {
-        // Check() lets the time for both keys run on under one held key; the
-        // calibration would open as soon as the other one is touched.
-        buttonPair.Begin(millis());
-    }
     buttons = buttonPair.Check(minus, plus, 255, 0, millis());
 }
 
