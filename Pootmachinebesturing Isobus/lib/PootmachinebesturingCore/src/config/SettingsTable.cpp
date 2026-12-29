@@ -32,7 +32,7 @@ static const PlanterSettingLine kLines[SettingsTable::kCount] = {
     { PlanterSetting::PwmManual,             "pwmman",   SettingKind::Number,     20, 255, 5 },
     { PlanterSetting::PwmAuto,               "pwmauto",  SettingKind::Number,     20, 255, 5 },
     { PlanterSetting::StartError,            "margin",   SettingKind::Number,     1,  5,   1 },
-    { PlanterSetting::MaxPosition,           "maxpos",   SettingKind::Number,     1,  PlanterSettings::kCalibrationCm, 1 },
+    { PlanterSetting::MaxPosition,           "maxpos",   SettingKind::Number,     1,  PlanterSettings::kLargestMaxPositionCm, 1 },
     { PlanterSetting::Offset,                "offset",   SettingKind::Number,
       -PlanterSettings::kMaxOffsetCm, PlanterSettings::kMaxOffsetCm, 1 },
     { PlanterSetting::PwmBypass,             "bypass",   SettingKind::YesNo,      0,  1,   1 },

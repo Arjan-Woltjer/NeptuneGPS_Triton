@@ -43,7 +43,7 @@ What differs from the 2023 code, on purpose:
 |---|---|
 | a step on every fix, right only at 5 Hz | a step every 200 ms, at any receiver rate |
 | speed cut to whole m/s: no `D` below 1 m/s, too little above | the speed counts in full |
-| no limit on the position | at most 6 cm either way (the calibrated range) |
+| no limit on the position | at most 6 cm either way, the calibrated range; `maxpos` can set it to 10 |
 | `D` was never reset | every row starts fresh, after 2 s in Manual; a short GPS loss or a contact that bounces keeps `D` |
 | reacted at 1 cm | reacts at 2 cm, as the user manual says; at 1 cm a fast drawbar goes back and forth |
 | an error of any size counted | an error above 50 cm counts as 50, and `D` does not grow while the position is at its limit |
@@ -88,7 +88,7 @@ before calibrating the drawbar. On every screen `+` changes the item and `-` goe
 | Wijzig PWM handmatig | 20-255 | 90 | `pwmman` |
 | Wijzig PWM automaat | 20-255 | 70 | `pwmauto` |
 | Wijzig foutmarge | 1-5 cm | 2 | `margin` |
-| Wijzig max. uitslag | 1-6 cm | 6 | `maxpos` |
+| Wijzig max. uitslag | 1-10 cm; above 6 the position is extrapolated, so check it with a tape | 6 | `maxpos` |
 | Wijzig offset | -20 to 20 cm | 0 | `offset` |
 | Snelheid met PWM | on: the bypass sets the speed; off: always full speed | on | `bypass` |
 | Kleppen omwisselen | when `+` moves the drawbar to the right | off | `valveinv` |

@@ -92,6 +92,13 @@ test(SettingsTable, stepsStayInRange) {
     assertEqual(static_cast<int>(SettingsTable::Step(PlanterSetting::Kp, 50, -1)), 49);
 }
 
+// The calibration points are not the end of the drawbar's travel.
+test(SettingsTable, theLargestPositionMayBePastTheCalibrationPoints) {
+    assertEqual(static_cast<int>(PlanterSettings().maxPositionCm), 6);
+    assertTrue(SettingsTable::IsValid(PlanterSetting::MaxPosition, 10));
+    assertFalse(SettingsTable::IsValid(PlanterSetting::MaxPosition, 11));
+}
+
 test(SettingsTable, usablePositionReadings) {
     const int16_t rising[] = { 201, 428, 687 };
     const int16_t falling[] = { 687, 428, 201 };

@@ -30,7 +30,9 @@ namespace triton
 struct PlanterSettings {
     // The drawbar's position sensor: its reading with the drawbar at
     // -kCalibrationCm (right), 0 (middle) and +kCalibrationCm (left). It may
-    // rise or fall towards the left. Auto needs these measured.
+    // rise or fall towards the left. Auto needs these measured. They are not
+    // the end of the travel: past them the position goes on along the same
+    // line, less exactly the further it gets.
     static constexpr int16_t kCalibrationCm = 6;
     static constexpr uint8_t kPointCount = 3;
     static constexpr int16_t kPositionPoints[kPointCount] = { -kCalibrationCm, 0, kCalibrationCm };
@@ -70,7 +72,10 @@ struct PlanterSettings {
     uint8_t startErrorCm = 2;
 
     // Auto never asks for more than this many cm either way. New: the 2023
-    // firmware had no limit and could push against the end stop.
+    // firmware had no limit and could push against the end stop. It starts at
+    // the calibration points, where the position is linear, and may be set
+    // past them.
+    static constexpr int16_t kLargestMaxPositionCm = 10;
     uint8_t maxPositionCm = kCalibrationCm;
 
     // Added to the cross-track error, in cm; the + key raises it, which moves

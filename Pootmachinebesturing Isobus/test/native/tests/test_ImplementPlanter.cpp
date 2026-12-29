@@ -19,6 +19,7 @@
 #include <AUnit.h>
 
 #include "PlanterFixture.hpp"
+#include "config/SettingsTable.hpp"
 
 using namespace triton;
 
@@ -92,6 +93,51 @@ test(ImplementPlanter, auto_neverAsksForMoreThanTheLimit) {
     assertEqual(f.implement->GetSetpoint(), 6);
     f.DrawbarAt(6);
     f.RunWithGps(500, 300);
+    assertTrue(f.Closed());
+}
+
+// The calibration points are not the end of the travel: the position goes on
+// past them along the same line, on either side and with either sensor.
+test(ImplementPlanter, positionGoesOnPastTheCalibrationPoints) {
+    PlanterFixture f;
+    f.settings.positionReadings[0] = 260;   // 40 per cm to the right
+    f.settings.positionReadings[2] = 800;   // 50 per cm to the left
+    analogReadValue(POSITION_SENS_PIN_3, 950);
+    f.Run(500);
+    assertEqual(f.implement->GetPosition(), 9);
+    analogReadValue(POSITION_SENS_PIN_3, 140);
+    f.Run(500);
+    assertEqual(f.implement->GetPosition(), -9);
+
+    f.settings.positionReadings[0] = 740;
+    f.settings.positionReadings[2] = 200;
+    analogReadValue(POSITION_SENS_PIN_3, 50);
+    f.Run(500);
+    assertEqual(f.implement->GetPosition(), 9);
+    analogReadValue(POSITION_SENS_PIN_3, 860);
+    f.Run(500);
+    assertEqual(f.implement->GetPosition(), -9);
+}
+
+test(ImplementPlanter, auto_steersPastTheCalibrationPointsWhenAllowed) {
+    PlanterFixture f;
+    assertTrue(SettingsTable::Set(f.settings, PlanterSetting::MaxPosition, 9));
+    f.Switch(true);
+    f.RunWithGps(6000, 300);
+    assertEqual(f.implement->GetSetpoint(), 9);
+    f.DrawbarAt(7);
+    f.RunWithGps(500, 300);
+    assertTrue(f.Left());
+    f.DrawbarAt(9);
+    f.RunWithGps(500, 300);
+    assertTrue(f.Closed());
+    f.RunWithGps(12000, -300);
+    assertEqual(f.implement->GetSetpoint(), -9);
+    f.DrawbarAt(-7);
+    f.RunWithGps(500, -300);
+    assertTrue(f.Right());
+    f.DrawbarAt(-9);
+    f.RunWithGps(500, -300);
     assertTrue(f.Closed());
 }
 
