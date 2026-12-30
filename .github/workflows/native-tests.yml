@@ -135,9 +135,9 @@ jobs:
           - project: 'Ploegbesturing Isobus'
             env: esp32s3_serial
           - project: 'Ploegbesturing Isobus'
-            env: esp32rc_isobus
+            env: esp32_AgOpenRC_isobus
           - project: 'Ploegbesturing Isobus'
-            env: esp32rc_serial
+            env: esp32_AgOpenRC_serial
           - project: 'Pootmachinebesturing'
             env: teensy41
           - project: 'Pootmachinebesturing Isobus'
