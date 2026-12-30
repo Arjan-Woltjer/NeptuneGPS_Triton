@@ -139,7 +139,7 @@ SpeedResult DecodeSpeedNmea2000(const uint8_t* data, uint8_t length) {
 //           field layout -- AgIsoStack's own NMEA2000Messages namespace
 //           doesn't cover this PGN, so there's no vendored reference for it).
 //   Bytes 2-5: XTE int32 LE (0.01 m, signed; 0x7FFFFFFF = N/A,
-//              0x7FFFFFFE = error)
+//              0x7FFFFFFE = error; beyond 30.00 m either way is rejected)
 // ------------------------------------------------------------------
 XteResult DecodeXteNmea2000(const uint8_t* data, uint8_t length) {
     XteResult result;
@@ -171,6 +171,12 @@ XteResult DecodeXteNmea2000(const uint8_t* data, uint8_t length) {
     }
     if (rawXte == int32_t(0x7FFFFFFE)) {
         result.rejectReason = kXteRejectError;
+        return result;
+    }
+    // No implement is steered back from this far off, and AgOpenGPS's TC sends
+    // 32.00 m for "no guidance line".
+    if (rawXte > kXteNmea2000MaxHundredthsMeter || rawXte < -kXteNmea2000MaxHundredthsMeter) {
+        result.rejectReason = kXteRejectOutOfRange;
         return result;
     }
 

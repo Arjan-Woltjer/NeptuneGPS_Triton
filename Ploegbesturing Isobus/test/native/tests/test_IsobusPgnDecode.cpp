@@ -185,6 +185,31 @@ test(IsobusPgnDecode, xteNmea2000_notAvailableSentinel_invalid) {
     assertFalse(r.valid);
 }
 
+// AgOpenGPS's TC sends 32.00 m when there is no guidance line
+// (AOG-TaskController#222), so beyond 30.00 m either way is no XTE.
+test(IsobusPgnDecode, xteNmea2000_noLineValue_invalid) {
+    uint8_t d[8] = { 1, 0x31, 0x80, 0x0C, 0x00, 0x00, 0xFF, 0xFF };  // 3200
+    auto r = DecodeXteNmea2000(d, 8);
+    assertTrue(r.lengthOk);
+    assertFalse(r.valid);
+    assertEqual((int)r.rejectReason, (int)kXteRejectOutOfRange);
+}
+
+test(IsobusPgnDecode, xteNmea2000_limitIsThirtyMetresEitherWay) {
+    uint8_t right[6]     = { 0, 0x00, 0xB8, 0x0B, 0x00, 0x00 };  //  3000
+    uint8_t left[6]      = { 0, 0x00, 0x48, 0xF4, 0xFF, 0xFF };  // -3000
+    uint8_t tooRight[6]  = { 0, 0x00, 0xB9, 0x0B, 0x00, 0x00 };  //  3001
+    uint8_t tooLeft[6]   = { 0, 0x00, 0x47, 0xF4, 0xFF, 0xFF };  // -3001
+    uint8_t lowest[6]    = { 0, 0x00, 0x00, 0x00, 0x00, 0x80 };  // INT32_MIN
+    assertEqual(DecodeXteNmea2000(right, 6).xteHundredthsMeter, 3000);
+    assertTrue(DecodeXteNmea2000(right, 6).valid);
+    assertEqual(DecodeXteNmea2000(left, 6).xteHundredthsMeter, -3000);
+    assertTrue(DecodeXteNmea2000(left, 6).valid);
+    assertFalse(DecodeXteNmea2000(tooRight, 6).valid);
+    assertFalse(DecodeXteNmea2000(tooLeft, 6).valid);
+    assertFalse(DecodeXteNmea2000(lowest, 6).valid);
+}
+
 test(IsobusPgnDecode, xteNmea2000_errorSentinel_invalid) {
     uint8_t d[6] = { 0, 0x00, 0xFE, 0xFF, 0xFF, 0x7F };  // 0x7FFFFFFE
     auto r = DecodeXteNmea2000(d, 6);

@@ -243,6 +243,24 @@ test(IsobusGuidanceChannel, nmea2000Xte_keepsTheLastFrameForTheDump) {
     assertEqual(c.xteNmea2000Outcome[kXteRejectNone], (uint32_t)1);
 }
 
+// The "no line" value of AgOpenGPS's TC, 32.00 m, neither replaces the last XTE
+// nor refreshes its age, and has its own count.
+test(IsobusGuidanceChannel, nmea2000Xte_noLineValueCommitsNothingAndIsCounted) {
+    Reset();
+    millisValue(4000);
+    gcGuidance.SetXte(12);
+    millisValue(5000);
+    Deliver(IsobusGuidanceChannelTestAccess::XteNmea2000(), 0xF7,
+            { 0x01, 0x31, 0x80, 0x0C, 0x00, 0x00, 0xFF, 0xFF });
+    const auto& c = Channel().GetMessageCounters();
+    const unsigned long xteAt = gcGuidance.GetXteTimestamp();
+    millisValue(0);
+    assertEqual(gcGuidance.GetXte(), 12);
+    assertEqual((uint32_t)xteAt, (uint32_t)4000);
+    assertEqual(c.xteNmea2000Outcome[kXteRejectOutOfRange], (uint32_t)1);
+    assertEqual(c.xteNmea2000Outcome[kXteRejectNone], (uint32_t)0);
+}
+
 // Navigation Terminated is counted under its own reason, not as committed.
 test(IsobusGuidanceChannel, nmea2000Xte_navigationTerminatedIsCountedByReason) {
     Reset();
