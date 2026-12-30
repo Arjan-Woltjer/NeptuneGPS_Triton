@@ -277,6 +277,12 @@ static constexpr uint8_t kXteRejectNotAvailable         = 3;  // XTE 0x7FFFFFFF
 static constexpr uint8_t kXteRejectError                = 4;  // XTE 0x7FFFFFFE
 static constexpr uint8_t kXteRejectReasons              = 5;
 
+// What AgOpenGPS's TC puts in 129283 when there is no line: AgOpenGPS's own
+// "no distance" (32000 mm) as if it were an XTE of 32.00 m. Only checked with
+// -D AOG_TC_GUIDANCE, and reported as kXteRejectNotAvailable. TCs with
+// AOG-TaskController PR #226 send 0x7FFFFFFF instead.
+static constexpr int32_t kXteAogTcNoLine = 3200;
+
 struct XteResult {
     bool     lengthOk = false;   // true once the length guard passed
     bool     valid = false;      // true => SetXte(...) should be called

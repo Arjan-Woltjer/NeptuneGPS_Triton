@@ -131,6 +131,22 @@ test(IsobusPgnDecode, xteNmea2000_errorSentinel_invalid) {
     assertFalse(r.valid);
 }
 
+// 32.00 m is AgOpenGPS's TC saying "no line", so it is refused with
+// -D AOG_TC_GUIDANCE. Any other source may mean it.
+test(IsobusPgnDecode, xteNmea2000_aogTcNoLine_onlyRefusedUnderTheFlag) {
+    uint8_t noLine[8] = { 1, 0x31, 0x80, 0x0C, 0x00, 0x00, 0xFF, 0xFF };  // 3200
+    auto r = DecodeXteNmea2000(noLine, 8);
+#ifdef AOG_TC_GUIDANCE
+    assertFalse(r.valid);
+    assertEqual((int)r.rejectReason, (int)kXteRejectNotAvailable);
+#else
+    assertTrue(r.valid);
+    assertEqual(r.xteHundredthsMeter, 3200);
+#endif
+    uint8_t nextToIt[8] = { 1, 0x31, 0x7F, 0x0C, 0x00, 0x00, 0xFF, 0xFF };  // 3199
+    assertTrue(DecodeXteNmea2000(nextToIt, 8).valid);
+}
+
 test(IsobusPgnDecode, xteNmea2000_shortFrame_lengthNotOk) {
     uint8_t d[5] = { 0, 0, 0, 0, 0 };
     auto r = DecodeXteNmea2000(d, 5);

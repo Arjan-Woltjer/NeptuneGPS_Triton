@@ -173,6 +173,13 @@ XteResult DecodeXteNmea2000(const uint8_t* data, uint8_t length) {
         result.rejectReason = kXteRejectError;
         return result;
     }
+#ifdef AOG_TC_GUIDANCE
+    // No line: without this the plough would steer to its maximum correction.
+    if (rawXte == kXteAogTcNoLine) {
+        result.rejectReason = kXteRejectNotAvailable;
+        return result;
+    }
+#endif
 
     // rawXte is already hundredths of a metre (0.01 m units) -- matches
     // GuidanceSource::SetXte's hundredths-of-a-metre convention directly,
