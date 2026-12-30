@@ -440,8 +440,9 @@ void IsobusTcInterface::buildDdop() {
     // Function element as one section of one boom, so the plough body gets one
     // section of its own width.
     //
-    // No section control: no DDI 160, 161 or 290, so the TC has nothing to
-    // switch, and the plough does nothing a TC asks of a section. The width is
+    // No section control: no DDI 160 or 290, and 161 (below) is not settable,
+    // so the TC has nothing to switch, and the plough does nothing a TC asks
+    // of a section. The width is
     // the plough's measured width (67) and, as a fixed value for a TC that
     // reads the geometry once, the width set at boot (68).
     ddop->add_device_element("Section 1", kElementSection, kObjFunction,
@@ -466,7 +467,7 @@ void IsobusTcInterface::buildDdop() {
     // actual state, from the hitch like 141 (TC12). The AgOpenGPS TC copies
     // it straight into its section states and paints with them; from 141
     // alone only builds with its "dedicated parent function" feedback
-    // (AOG-TaskController PR #76) do, and the installed one (v246966d, bench
+    // (AOG-TaskController PR #76, closed unmerged) do, and v246966d (bench
     // 2026-11-16) painted nothing. Not settable: the TC can't switch it, and
     // it stays the hitch whatever the TC wants.
     ddop->add_device_process_data("Actual Condensed Work State",
