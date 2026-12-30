@@ -93,6 +93,25 @@ test(IsobusPgnDecode, speedNmea2000_sentinel_invalid) {
     assertEqual((int)r.rawValue, 0xFFFF);
 }
 
+// 0xFFFE is the error value, next to 0xFFFF for not available. Taken as a
+// speed it is 655.34 m/s. The course goes with it: committing it would stamp
+// the age the speed gate reads, and keep an old speed looking fresh.
+test(IsobusPgnDecode, speedNmea2000_sogError_nothingCommitted) {
+    uint8_t d[6] = { 0, 0, 0x5C, 0x3D, 0xFE, 0xFF };
+    auto r = DecodeSpeedNmea2000(d, 6);
+    assertTrue(r.lengthOk);
+    assertFalse(r.valid);
+    assertEqual((int)r.rawValue, 0xFFFE);
+    assertFalse(r.hasCourse);
+}
+
+test(IsobusPgnDecode, speedNmea2000_cogError_noCourseButSpeedKept) {
+    uint8_t d[6] = { 0, 0, 0xFE, 0xFF, 0xE8, 0x03 };
+    auto r = DecodeSpeedNmea2000(d, 6);
+    assertTrue(r.valid);
+    assertFalse(r.hasCourse);
+}
+
 test(IsobusPgnDecode, speedNmea2000_shortFrame_lengthNotOk) {
     uint8_t d[5] = { 0, 0, 0, 0, 0 };
     auto r = DecodeSpeedNmea2000(d, 5);
@@ -103,7 +122,7 @@ test(IsobusPgnDecode, speedNmea2000_shortFrame_lengthNotOk) {
 // --- DecodeXteNmea2000 --------------------------------------------------------
 
 test(IsobusPgnDecode, xteNmea2000_valid_passesThroughHundredthsMeter) {
-    // Byte 1 = 0 (Navigation Terminated bit 6 clear). XTE = 123 (0.01 m units).
+    // Byte 1 = 0 (Navigation Terminated = no). XTE = 123 (0.01 m units).
     uint8_t d[6] = { 0, 0x00, 0x7B, 0x00, 0x00, 0x00 };
     auto r = DecodeXteNmea2000(d, 6);
     assertTrue(r.lengthOk);
@@ -113,16 +132,82 @@ test(IsobusPgnDecode, xteNmea2000_valid_passesThroughHundredthsMeter) {
 }
 
 test(IsobusPgnDecode, xteNmea2000_navigationTerminated_invalid) {
-    uint8_t d[6] = { 0, 0x40, 0x7B, 0x00, 0x00, 0x00 };  // bit 6 of byte 1 set
+    uint8_t d[6] = { 0, 0x40, 0x7B, 0x00, 0x00, 0x00 };  // Navigation Terminated = yes
     auto r = DecodeXteNmea2000(d, 6);
     assertTrue(r.lengthOk);
     assertFalse(r.valid);
+}
+
+// Navigation Terminated is two bits, 6-7 of byte 1. Both set means the sender
+// does not know, not that it stopped navigating: the XTE decides. 0xF0 is that
+// flag with the reserved bits 4-5 filled with ones, 0x30 is "no" with the same.
+test(IsobusPgnDecode, xteNmea2000_navigationTerminatedNotAvailable_valid) {
+    uint8_t d[6] = { 0, 0xF0, 0x7B, 0x00, 0x00, 0x00 };
+    auto r = DecodeXteNmea2000(d, 6);
+    assertTrue(r.valid);
+    assertEqual((int)r.rejectReason, (int)kXteRejectNone);
+    assertEqual(r.xteHundredthsMeter, 123);
+}
+
+test(IsobusPgnDecode, xteNmea2000_reservedBitsSet_valid) {
+    uint8_t d[6] = { 0, 0x30, 0x7B, 0x00, 0x00, 0x00 };
+    auto r = DecodeXteNmea2000(d, 6);
+    assertTrue(r.valid);
+    assertEqual(r.xteHundredthsMeter, 123);
+}
+
+test(IsobusPgnDecode, xteNmea2000_navigationTerminatedYesWithReservedBits_invalid) {
+    uint8_t d[6] = { 0, 0x70, 0x7B, 0x00, 0x00, 0x00 };
+    auto r = DecodeXteNmea2000(d, 6);
+    assertFalse(r.valid);
+    assertEqual((int)r.rejectReason, (int)kXteRejectNavigationTerminated);
+}
+
+// Flag value 2 is the error value.
+test(IsobusPgnDecode, xteNmea2000_navigationTerminatedError_invalid) {
+    uint8_t d[6] = { 0, 0x80, 0x7B, 0x00, 0x00, 0x00 };
+    auto r = DecodeXteNmea2000(d, 6);
+    assertFalse(r.valid);
+    assertEqual((int)r.rejectReason, (int)kXteRejectError);
+}
+
+// A frame of all ones carries nothing: the XTE sentinel still rejects it.
+test(IsobusPgnDecode, xteNmea2000_flagAndXteNotAvailable_invalid) {
+    uint8_t d[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F };
+    auto r = DecodeXteNmea2000(d, 6);
+    assertFalse(r.valid);
+    assertEqual((int)r.rejectReason, (int)kXteRejectNotAvailable);
 }
 
 test(IsobusPgnDecode, xteNmea2000_notAvailableSentinel_invalid) {
     uint8_t d[6] = { 0, 0x00, 0xFF, 0xFF, 0xFF, 0x7F };  // 0x7FFFFFFF
     auto r = DecodeXteNmea2000(d, 6);
     assertFalse(r.valid);
+}
+
+// AgOpenGPS's TC sends 32.00 m when there is no guidance line
+// (AOG-TaskController#222), so beyond 30.00 m either way is no XTE.
+test(IsobusPgnDecode, xteNmea2000_noLineValue_invalid) {
+    uint8_t d[8] = { 1, 0x31, 0x80, 0x0C, 0x00, 0x00, 0xFF, 0xFF };  // 3200
+    auto r = DecodeXteNmea2000(d, 8);
+    assertTrue(r.lengthOk);
+    assertFalse(r.valid);
+    assertEqual((int)r.rejectReason, (int)kXteRejectOutOfRange);
+}
+
+test(IsobusPgnDecode, xteNmea2000_limitIsThirtyMetresEitherWay) {
+    uint8_t right[6]     = { 0, 0x00, 0xB8, 0x0B, 0x00, 0x00 };  //  3000
+    uint8_t left[6]      = { 0, 0x00, 0x48, 0xF4, 0xFF, 0xFF };  // -3000
+    uint8_t tooRight[6]  = { 0, 0x00, 0xB9, 0x0B, 0x00, 0x00 };  //  3001
+    uint8_t tooLeft[6]   = { 0, 0x00, 0x47, 0xF4, 0xFF, 0xFF };  // -3001
+    uint8_t lowest[6]    = { 0, 0x00, 0x00, 0x00, 0x00, 0x80 };  // INT32_MIN
+    assertEqual(DecodeXteNmea2000(right, 6).xteHundredthsMeter, 3000);
+    assertTrue(DecodeXteNmea2000(right, 6).valid);
+    assertEqual(DecodeXteNmea2000(left, 6).xteHundredthsMeter, -3000);
+    assertTrue(DecodeXteNmea2000(left, 6).valid);
+    assertFalse(DecodeXteNmea2000(tooRight, 6).valid);
+    assertFalse(DecodeXteNmea2000(tooLeft, 6).valid);
+    assertFalse(DecodeXteNmea2000(lowest, 6).valid);
 }
 
 test(IsobusPgnDecode, xteNmea2000_errorSentinel_invalid) {

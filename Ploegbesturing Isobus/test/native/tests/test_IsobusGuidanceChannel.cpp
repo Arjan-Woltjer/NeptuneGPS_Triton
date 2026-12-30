@@ -195,8 +195,8 @@ test(IsobusGuidanceChannel, nmea2000Xte_commitsHundredthsOfAMetre) {
     assertEqual(Channel().GetMessageCounters().xteNmea2000, (uint32_t)1);
 }
 
-// Bit 6 of byte 1 is Navigation Terminated: the sender has stopped navigating
-// this leg, so whatever number rides along is stale.
+// Bits 6-7 of byte 1 are Navigation Terminated, 1 = yes: the sender has stopped
+// navigating this leg, so whatever number rides along is stale.
 test(IsobusGuidanceChannel, nmea2000Xte_navigationTerminatedCommitsNothing) {
     Reset();
     gcGuidance.SetXte(999);
@@ -241,6 +241,24 @@ test(IsobusGuidanceChannel, nmea2000Xte_keepsTheLastFrameForTheDump) {
     for (int i = 0; i < 8; i++) assertEqual((int)c.lastXteNmea2000Payload[i], (int)frame[i]);
     assertEqual(c.lastXteNmea2000Ms, (uint32_t)5000);
     assertEqual(c.xteNmea2000Outcome[kXteRejectNone], (uint32_t)1);
+}
+
+// The "no line" value of AgOpenGPS's TC, 32.00 m, neither replaces the last XTE
+// nor refreshes its age, and has its own count.
+test(IsobusGuidanceChannel, nmea2000Xte_noLineValueCommitsNothingAndIsCounted) {
+    Reset();
+    millisValue(4000);
+    gcGuidance.SetXte(12);
+    millisValue(5000);
+    Deliver(IsobusGuidanceChannelTestAccess::XteNmea2000(), 0xF7,
+            { 0x01, 0x31, 0x80, 0x0C, 0x00, 0x00, 0xFF, 0xFF });
+    const auto& c = Channel().GetMessageCounters();
+    const unsigned long xteAt = gcGuidance.GetXteTimestamp();
+    millisValue(0);
+    assertEqual(gcGuidance.GetXte(), 12);
+    assertEqual((uint32_t)xteAt, (uint32_t)4000);
+    assertEqual(c.xteNmea2000Outcome[kXteRejectOutOfRange], (uint32_t)1);
+    assertEqual(c.xteNmea2000Outcome[kXteRejectNone], (uint32_t)0);
 }
 
 // Navigation Terminated is counted under its own reason, not as committed.
