@@ -96,8 +96,8 @@ PositionResult DecodePositionNmea2000(const uint8_t* data, uint8_t length) {
 // ------------------------------------------------------------------
 // PGN 129026 - COG & SOG, Rapid Update (single frame, 8 bytes)
 //   Byte 0: SID | Byte 1: COG-ref (2b) + reserved (6b)
-//   Bytes 2-3: COG uint16 LE (0.0001 rad; 0xFFFF = N/A)
-//   Bytes 4-5: SOG uint16 LE (0.01 m/s;  0xFFFF = N/A)
+//   Bytes 2-3: COG uint16 LE (0.0001 rad; 0xFFFF = N/A, 0xFFFE = error)
+//   Bytes 4-5: SOG uint16 LE (0.01 m/s;  0xFFFF = N/A, 0xFFFE = error)
 // ------------------------------------------------------------------
 SpeedResult DecodeSpeedNmea2000(const uint8_t* data, uint8_t length) {
     SpeedResult result;
@@ -106,14 +106,15 @@ SpeedResult DecodeSpeedNmea2000(const uint8_t* data, uint8_t length) {
 
     uint16_t sog = uint16_t(data[4]) | (uint16_t(data[5]) << 8);
     result.rawValue = sog;
-    if (sog != 0xFFFF) {
+    if (sog != 0xFFFF && sog != 0xFFFE) {
         result.valid = true;
         result.speedKnots = sog * 0.01f / kMetersPerSecondPerKnot;
     }
 
     // COG sits beside SOG in the same frame and was previously read past
     // (GitHub issue #37). 0.0001 radian units, so a full turn is 62832 and
-    // every valid value fits below the 0xFFFF not-available sentinel.
+    // every valid value fits below the 0xFFFF not-available sentinel; the
+    // 0xFFFE error value is 375 degrees and fails the plausibility check.
     // Byte 1 bits 0-1 select the reference (0 = True, 1 = Magnetic); we take
     // it as-is, matching the serial parsers, which do not distinguish either.
     if (length >= 4) {
@@ -133,10 +134,10 @@ SpeedResult DecodeSpeedNmea2000(const uint8_t* data, uint8_t length) {
 // ------------------------------------------------------------------
 // PGN 129283 - Cross Track Error (single frame, 8 bytes)
 //   Byte 0: SID
-//   Byte 1: bits 0-3 XTE mode, bits 4-5 reserved, bit 6 Navigation
-//           Terminated, bit 7 reserved (canboat/NMEA2000 field layout --
-//           AgIsoStack's own NMEA2000Messages namespace doesn't cover this
-//           PGN, so there's no vendored reference for it).
+//   Byte 1: bits 0-3 XTE mode, bits 4-5 reserved, bits 6-7 Navigation
+//           Terminated (0 = no, 1 = yes, 2 = error, 3 = N/A; canboat/NMEA2000
+//           field layout -- AgIsoStack's own NMEA2000Messages namespace
+//           doesn't cover this PGN, so there's no vendored reference for it).
 //   Bytes 2-5: XTE int32 LE (0.01 m, signed; 0x7FFFFFFF = N/A,
 //              0x7FFFFFFE = error)
 // ------------------------------------------------------------------
@@ -148,12 +149,18 @@ XteResult DecodeXteNmea2000(const uint8_t* data, uint8_t length) {
     }
     result.lengthOk = true;
 
-    // Navigation Terminated (bit 6): the source has stopped navigating this
+    // Navigation Terminated = yes: the source has stopped navigating this
     // route/leg, so any XTE value in this frame is stale/meaningless --
     // gate on it rather than feeding a leftover number to GuidanceSource.
-    bool navigationTerminated = (data[1] >> 6) & 0x01;
-    if (navigationTerminated) {
+    // Not available (3) says nothing about the leg, so the XTE's own
+    // sentinels decide; an error (2) is not something to steer on.
+    const uint8_t navigationTerminated = (data[1] >> 6) & 0x03;
+    if (navigationTerminated == 1) {
         result.rejectReason = kXteRejectNavigationTerminated;
+        return result;
+    }
+    if (navigationTerminated == 2) {
+        result.rejectReason = kXteRejectError;
         return result;
     }
 

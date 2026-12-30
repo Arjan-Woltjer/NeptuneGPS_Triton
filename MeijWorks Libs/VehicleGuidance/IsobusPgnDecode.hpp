@@ -272,9 +272,9 @@ GuidanceMachineInfoResult DecodeGuidanceMachineInfo(const uint8_t* data, uint8_t
 // IsobusGuidanceChannel's per-outcome counters, hence the fixed values.
 static constexpr uint8_t kXteRejectNone                 = 0;
 static constexpr uint8_t kXteRejectLength               = 1;  // shorter than 6 bytes (0xCD answers with 0)
-static constexpr uint8_t kXteRejectNavigationTerminated = 2;  // byte 1 bit 6
+static constexpr uint8_t kXteRejectNavigationTerminated = 2;  // byte 1 bits 6-7 = 1
 static constexpr uint8_t kXteRejectNotAvailable         = 3;  // XTE 0x7FFFFFFF
-static constexpr uint8_t kXteRejectError                = 4;  // XTE 0x7FFFFFFE
+static constexpr uint8_t kXteRejectError                = 4;  // XTE 0x7FFFFFFE, or bits 6-7 = 2
 static constexpr uint8_t kXteRejectReasons              = 5;
 
 struct XteResult {
