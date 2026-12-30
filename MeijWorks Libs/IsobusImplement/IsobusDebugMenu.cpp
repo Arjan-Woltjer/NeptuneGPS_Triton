@@ -274,7 +274,9 @@ FLASHMEM void IsobusDebugMenu::printFullDump() {
         serialDebug->print(" notAvailable=");
         serialDebug->print(counters.xteNmea2000Outcome[kXteRejectNotAvailable]);
         serialDebug->print(" error=");
-        serialDebug->println(counters.xteNmea2000Outcome[kXteRejectError]);
+        serialDebug->print(counters.xteNmea2000Outcome[kXteRejectError]);
+        serialDebug->print(" outOfRange=");
+        serialDebug->println(counters.xteNmea2000Outcome[kXteRejectOutOfRange]);
     }
     serialDebug->print("  PGN 65267  Position legacy:   ");
     serialDebug->println(counters.positionLegacy);

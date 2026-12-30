@@ -233,3 +233,36 @@ test(CanFrameGuidanceChannel, nmea2000_xte_counts_as_rtk) {
     assertEqual(g.GetQualityTimestamp(), (unsigned long)500);
     millisValue(0);
 }
+
+// ...so a rejected XTE must not stamp that quality either. 32.00 m is what
+// AgOpenGPS's TC sends without a guidance line (AOG-TaskController#222).
+test(CanFrameGuidanceChannel, nmea2000_rejected_xte_commits_no_quality) {
+    GuidanceSource g;
+    CanFrameGuidanceChannel ch(&g);
+    const uint8_t noLine[6]     = { 0, 0x00, 0x80, 0x0C, 0x00, 0x00 };   // 3200 hundredths
+    const uint8_t terminated[6] = { 0, 0x40, 0x7B, 0x00, 0x00, 0x00 };
+    millisValue(500);
+    const bool noLineTaken     = ch.Update(0x09F9031C, noLine, 6);
+    const bool terminatedTaken = ch.Update(0x09F9031C, terminated, 6);
+    millisValue(0);
+    assertFalse(noLineTaken);
+    assertFalse(terminatedTaken);
+    assertEqual(g.GetXteTimestamp(), (unsigned long)0);
+    assertEqual(g.GetQualityTimestamp(), (unsigned long)0);
+}
+
+// An SOG error must not refresh the age the speed gate reads, or the machine
+// keeps steering on the speed from before it.
+test(CanFrameGuidanceChannel, nmea2000_speed_error_does_not_refresh_the_age) {
+    GuidanceSource g;
+    CanFrameGuidanceChannel ch(&g);
+    const uint8_t good[6]  = { 0, 0, 0x5C, 0x3D, 0xE8, 0x03 };
+    const uint8_t error[6] = { 0, 0, 0x5C, 0x3D, 0xFE, 0xFF };
+    millisValue(500);
+    ch.Update(0x09F8021C, good, 6);
+    millisValue(900);
+    const bool taken = ch.Update(0x09F8021C, error, 6);
+    millisValue(0);
+    assertFalse(taken);
+    assertEqual(g.GetVtgTimestamp(), (unsigned long)500);
+}

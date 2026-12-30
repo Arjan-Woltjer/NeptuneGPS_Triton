@@ -163,7 +163,7 @@ public:
         uint8_t  lastXteNmea2000Length        = 0;
         uint8_t  lastXteNmea2000Payload[8]    = { 0, 0, 0, 0, 0, 0, 0, 0 };
         uint32_t lastXteNmea2000Ms            = 0;
-        uint32_t xteNmea2000Outcome[kXteRejectReasons] = { 0, 0, 0, 0, 0 };
+        uint32_t xteNmea2000Outcome[kXteRejectReasons] = { 0, 0, 0, 0, 0, 0 };
 
         // PGN 44032, the standard ISO 11783-7 guidance channel. Diagnostics
         // only and deliberately so: it carries curvature, not cross-track
