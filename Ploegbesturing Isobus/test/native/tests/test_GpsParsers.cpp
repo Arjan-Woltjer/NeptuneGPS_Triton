@@ -212,14 +212,9 @@ test(NmeaParser, rejects_unknown_header) {
 }
 
 // ---------------------------------------------------------------------------
-// TrimbleParser -- ROXTE inner sentences; binary packet framing stripped by
-// SerialGuidanceChannel
+// TrimbleParser -- the text of a ROXTE packet, already taken out of its frame
+// (see the trimble_* tests in test_SerialGuidanceChannel.cpp)
 // ---------------------------------------------------------------------------
-
-test(TrimbleParser, uses_parity_as_checksum) {
-    TrimbleParser p;
-    assertTrue(p.useParityAsChecksum());
-}
 
 test(TrimbleParser, claims_only_roxte) {
     TrimbleParser p;
@@ -228,7 +223,7 @@ test(TrimbleParser, claims_only_roxte) {
     assertFalse(p.claimsSentenceType("0CFFFF2A"));
 }
 
-// ROXTE,0.050 -- xte = 5 cm
+// ROXTE: 0.050 -- xte = 5 cm
 test(TrimbleParser, xte_positive) {
     GuidanceSource state;
     TrimbleParser p;
@@ -238,7 +233,7 @@ test(TrimbleParser, xte_positive) {
     assertEqual(state.GetXte(), 5);
 }
 
-// ROXTE,-0.120 -- xte = -12 cm
+// ROXTE: -0.120 -- xte = -12 cm
 test(TrimbleParser, xte_negative) {
     GuidanceSource state;
     TrimbleParser p;
@@ -248,7 +243,7 @@ test(TrimbleParser, xte_negative) {
     assertEqual(state.GetXte(), -12);
 }
 
-// ROXTE,0.000 -- xte = 0 cm
+// ROXTE: 0.000 -- xte = 0 cm
 test(TrimbleParser, xte_zero) {
     GuidanceSource state;
     TrimbleParser p;
@@ -258,7 +253,7 @@ test(TrimbleParser, xte_zero) {
     assertEqual(state.GetXte(), 0);
 }
 
-// ROXTE, with a blank XTE field: nothing to report, not a genuine 0 cm. The
+// ROXTE with a blank XTE field: nothing to report, not a genuine 0 cm. The
 // source keeps its last XTE and timestamp, so a lost XTE stays visible to the
 // guidance-timeout check instead of reading as "exactly on the line".
 test(TrimbleParser, blank_xte_is_not_committed) {
@@ -272,6 +267,45 @@ test(TrimbleParser, blank_xte_is_not_committed) {
     p.commitTo(&state);
     assertEqual(state.GetXte(), 25);
     assertEqual(state.GetXteTimestamp(), (unsigned long)1000);
+}
+
+// Text instead of a number is nothing to report either, not 0 cm. The same for
+// a value that does not fit the source's int on a 16-bit board.
+test(TrimbleParser, xte_that_is_not_a_usable_number_is_not_committed) {
+    const char* const bad[] = { "-", "--", "---", "--.--", "N/A", "none", "nan", "-nan", "inf", "1,0188", "1.0x8",
+                                "!2.6", ".", "0.05m", "330", "-330", "656", "1e9" };
+    for (const char* value : bad) {
+        GuidanceSource state;
+        millisValue(1000);
+        state.SetXte(25);
+        TrimbleParser p;
+        p.claimsSentenceType("ROXTE");
+        p.parseTerm(1, value);
+        millisValue(3000);
+        p.commitTo(&state);
+        assertEqual(state.GetXte(), 25);
+        assertEqual(state.GetXteTimestamp(), (unsigned long)1000);
+    }
+}
+
+// Five digits turn into an exponent below 0.1 mm.
+test(TrimbleParser, xte_with_exponent_is_read) {
+    GuidanceSource state;
+    state.SetXte(25);
+    TrimbleParser p;
+    p.claimsSentenceType("ROXTE");
+    p.parseTerm(1, "-5.3e-05");
+    p.commitTo(&state);
+    assertEqual(state.GetXte(), 0);
+}
+
+test(TrimbleParser, xte_far_from_the_line) {
+    GuidanceSource state;
+    TrimbleParser p;
+    p.claimsSentenceType("ROXTE");
+    p.parseTerm(1, "-319.5");
+    p.commitTo(&state);
+    assertEqual(state.GetXte(), -31950);
 }
 
 // ---------------------------------------------------------------------------

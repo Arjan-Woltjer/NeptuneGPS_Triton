@@ -18,6 +18,7 @@
 */
 #include "TrimbleParser.hpp"
 
+#include <stdlib.h>
 #include <string.h>
 
 namespace triton
@@ -31,10 +32,17 @@ bool TrimbleParser::claimsSentenceType(const char* header) {
 }
 
 void TrimbleParser::parseTerm(byte termNumber, const char* term) {
-    if (termNumber == 1 && term[0]) {
-        newXte = (int)(atof(term) * 100);
-        xteValid = true;
-    }
+    if (termNumber != 1) return;
+
+    // Only a complete number counts: read as 0, "--" would mean "exactly on the
+    // line". The range is what an int holds in centimetres on a 16-bit board;
+    // the comparison is false for nan and inf as well.
+    char*        end    = nullptr;
+    const double metres = strtod(term, &end);
+    if (end == term || *end != '\0' || !(metres > -320.0 && metres < 320.0)) return;
+
+    newXte   = (int)(metres * 100);
+    xteValid = true;
 }
 
 void TrimbleParser::commitTo(GuidanceSource* state) {

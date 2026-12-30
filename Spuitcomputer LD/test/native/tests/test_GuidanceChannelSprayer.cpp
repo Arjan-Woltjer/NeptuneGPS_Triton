@@ -60,10 +60,12 @@ static std::string nmea(const char* body) {
 
 static bool near(float a, float b, float eps = 1e-3f) { return (a - b) < eps && (b - a) < eps; }
 
-// From Ploegbesturing Isobus' test_SerialGuidanceChannel.cpp: 0xBF '@' ROXTE,0.050
-// followed by the outer checksum (hi, lo), 0x10, 0x03.
-static const uint8_t kTrimbleGood[] = { 191, '@', 'R', 'O', 'X', 'T', 'E', ',', '0', '.', '0', '5', '0', 2, 241, 16, 3 };
-static const uint8_t kTrimbleBad[]  = { 191, '@', 'R', 'O', 'X', 'T', 'E', ',', '0', '.', '0', '5', '0', 2, 240, 16, 3 };
+// "ROXTE: 1.0188" as a Trimble display sent it, from Ploegbesturing Isobus'
+// test_SerialGuidanceChannel.cpp, and the same with a checksum one too high.
+static const uint8_t kTrimbleGood[] = { 0x10, 0xBF, '@', 0x14, 0x00, 'R', 'O', 'X', 'T', 'E', ':', ' ', '1', '.', '0', '1', '8', '8',
+                                        0x10, 0x10, 0x03, 0x80, 0x10, 0x03 };
+static const uint8_t kTrimbleBad[]  = { 0x10, 0xBF, '@', 0x14, 0x00, 'R', 'O', 'X', 'T', 'E', ':', ' ', '1', '.', '0', '1', '8', '8',
+                                        0x10, 0x10, 0x03, 0x81, 0x10, 0x03 };
 
 // ---------------------------------------------------------------------------
 // NMEA talkers, hemispheres, XTE
@@ -135,7 +137,7 @@ test(GuidanceChannelSprayer, trimble_frame_commits_only_with_good_outer_checksum
     assertEqual(g.GetXte(), 0);
     port.FeedBytes(kTrimbleGood, sizeof(kTrimbleGood));
     assertTrue(ch.Update());
-    assertEqual(g.GetXte(), 5);
+    assertEqual(g.GetXte(), 101);
 }
 
 // PGN 65256 speed is 1/256 km/h (J1939 SPN 517, #204): 2.0 km/h = 1.0799 kt.
