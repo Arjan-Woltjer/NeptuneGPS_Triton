@@ -1,7 +1,8 @@
 name: Native tests and firmware builds
 
 # SECURITY: this workflow must stay on `pull_request`, never `pull_request_target`.
-# `Ploegbesturing Isobus` and `Kilverbakbesturing Isobus` set
+# `Ploegbesturing Isobus`, `Kilverbakbesturing Isobus` and
+# `Pootmachinebesturing Isobus` set
 # `extra_scripts = post:scripts/extra_script.py`, so a
 # build executes repository Python. Under `pull_request` a fork PR runs with a
 # read-only GITHUB_TOKEN and no access to repository secrets; `pull_request_target`
@@ -42,6 +43,7 @@ jobs:
           - 'Ploegbesturing'
           - 'Ploegbesturing Isobus'
           - 'Pootmachinebesturing'
+          - 'Pootmachinebesturing Isobus'
           - 'Kilverbakbesturing'
           - 'Kilverbakbesturing Isobus'
           - 'Motorcontroller'
@@ -138,6 +140,14 @@ jobs:
             env: esp32rc_serial
           - project: 'Pootmachinebesturing'
             env: teensy41
+          - project: 'Pootmachinebesturing Isobus'
+            env: teensy40_isobus
+          - project: 'Pootmachinebesturing Isobus'
+            env: teensy41_isobus
+          - project: 'Pootmachinebesturing Isobus'
+            env: teensy40
+          - project: 'Pootmachinebesturing Isobus'
+            env: teensy41_serial
           - project: 'Kilverbakbesturing'
             env: teensy41
           - project: 'Kilverbakbesturing Isobus'
@@ -218,6 +228,7 @@ jobs:
           - 'Ploegbesturing Isobus'
           - 'Motorcontroller'
           - 'Pootmachinebesturing'
+          - 'Pootmachinebesturing Isobus'
           - 'Spuitcomputer SP'
           - 'Kilverbakbesturing'
           - 'Kilverbakbesturing Isobus'
