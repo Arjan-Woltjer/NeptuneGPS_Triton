@@ -136,6 +136,8 @@ jobs:
           - project: 'Pootmachinebesturing'
             env: teensy41
           - project: 'Pootmachinebesturing Isobus'
+            env: teensy32
+          - project: 'Pootmachinebesturing Isobus'
             env: teensy40_isobus
           - project: 'Pootmachinebesturing Isobus'
             env: teensy41_isobus

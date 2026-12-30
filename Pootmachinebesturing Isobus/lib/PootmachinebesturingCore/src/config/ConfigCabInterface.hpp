@@ -20,7 +20,7 @@
 
 #include "ConfigPlanter.hpp"
 
-// The same pins on the Teensy 4.0 and the Teensy 4.1 board. The joystick
+// The same pins on the Teensy 3.2, 4.0 and 4.1 boards. The joystick
 // inputs (11, 12, 13) are not read: the 2023 firmware had them switched off.
 #define MODE_PIN_3          8
 #define LEFT_BUTTON_3       9       // the - key: drawbar to the right
