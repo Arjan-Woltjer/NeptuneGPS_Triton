@@ -53,7 +53,10 @@ public:
 
     // 4800 x {1, 2, 3, 4, 6, 8, 12, 24}: the table VehicleGps printed and
     // ConfigSprayer stores an index into.
-    static long BaudFromIndex(byte index);
+    static long BaudFromIndex(byte index) {
+        const byte multipliers[kRateCount] = { 1, 2, 3, 4, 6, 8, 12, 24 };
+        return 4800L * multipliers[index % kRateCount];
+    }
 
     InterfaceGuidance(InterfaceI2CLCD* lcd, SerialGuidanceChannel* channel, GuidanceSource* guidance);
 
