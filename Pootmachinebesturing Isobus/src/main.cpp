@@ -52,7 +52,7 @@
 #include "IsobusGuidanceChannel.hpp"
 #include "isobus/PlanterName.hpp"
 #else
-// Without ISOBUS: the guidance messages on a plain, listen-only CAN bus
+// Without ISOBUS: the guidance messages on a plain, receive-only CAN bus
 // through ACAN_T4, or ACAN on the Teensy 3.2. No address claim, no VT.
 #ifdef TEENSY32
 #include <ACAN.h>
@@ -263,7 +263,7 @@ void loop() {
 
 #ifndef ISOBUS
 // ------------------------
-// Plain CAN, listen only
+// Plain CAN, receive only: it acknowledges frames and sends none
 // ------------------------
 // The guidance filter set every MeijWorks module uses, on the board's own CAN
 // pins, feeding gCanGuidance.

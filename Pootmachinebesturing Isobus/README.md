@@ -14,7 +14,7 @@ on the LCD) and only Manual works.
 
 | Env | Board | Guidance |
 |---|---|---|
-| `teensy32` | Teensy 3.2, the first box | receiver on the UART, or plain CAN (listen only) |
+| `teensy32` | Teensy 3.2, the first box | receiver on the UART, or plain CAN (it only acknowledges, sends nothing) |
 | `teensy40_isobus` (default) | Teensy 4.0 | receiver on the UART, or ISOBUS |
 | `teensy41_isobus` | Teensy 4.1, besturing 0.1 | the same |
 | `teensy40` | Teensy 4.0 | as `teensy32` |
