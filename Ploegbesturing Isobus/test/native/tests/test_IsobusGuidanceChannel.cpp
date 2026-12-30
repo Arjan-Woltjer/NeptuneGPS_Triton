@@ -195,8 +195,8 @@ test(IsobusGuidanceChannel, nmea2000Xte_commitsHundredthsOfAMetre) {
     assertEqual(Channel().GetMessageCounters().xteNmea2000, (uint32_t)1);
 }
 
-// Bit 6 of byte 1 is Navigation Terminated: the sender has stopped navigating
-// this leg, so whatever number rides along is stale.
+// Bits 6-7 of byte 1 are Navigation Terminated, 1 = yes: the sender has stopped
+// navigating this leg, so whatever number rides along is stale.
 test(IsobusGuidanceChannel, nmea2000Xte_navigationTerminatedCommitsNothing) {
     Reset();
     gcGuidance.SetXte(999);

@@ -94,15 +94,15 @@ test(IsobusPgnDecode, speedNmea2000_sentinel_invalid) {
 }
 
 // 0xFFFE is the error value, next to 0xFFFF for not available. Taken as a
-// speed it is 655.34 m/s. The course beside it is good and must survive.
-test(IsobusPgnDecode, speedNmea2000_sogError_invalidButCourseKept) {
+// speed it is 655.34 m/s. The course goes with it: committing it would stamp
+// the age the speed gate reads, and keep an old speed looking fresh.
+test(IsobusPgnDecode, speedNmea2000_sogError_nothingCommitted) {
     uint8_t d[6] = { 0, 0, 0x5C, 0x3D, 0xFE, 0xFF };
     auto r = DecodeSpeedNmea2000(d, 6);
     assertTrue(r.lengthOk);
     assertFalse(r.valid);
     assertEqual((int)r.rawValue, 0xFFFE);
-    assertTrue(r.hasCourse);
-    assertTrue(near(r.courseDeg, 90.0f, 0.05f));
+    assertFalse(r.hasCourse);
 }
 
 test(IsobusPgnDecode, speedNmea2000_cogError_noCourseButSpeedKept) {

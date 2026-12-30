@@ -106,7 +106,11 @@ SpeedResult DecodeSpeedNmea2000(const uint8_t* data, uint8_t length) {
 
     uint16_t sog = uint16_t(data[4]) | (uint16_t(data[5]) << 8);
     result.rawValue = sog;
-    if (sog != 0xFFFF && sog != 0xFFFE) {
+    // An error drops the whole frame. The course shares its timestamp with the
+    // speed (GuidanceSource), so committing it alone would keep the speed from
+    // before the error looking fresh to the hold gates.
+    if (sog == 0xFFFE) return result;
+    if (sog != 0xFFFF) {
         result.valid = true;
         result.speedKnots = sog * 0.01f / kMetersPerSecondPerKnot;
     }
